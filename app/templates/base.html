@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{% block meta_description %}Аудит-Lite — контроль качества уборки: AI-чек-лист, проверки с телефона с фото, задачи с фото «после» и отчёт заказчику по ссылке.{% endblock %}">
+  <title>{% block title %}Аудит-Lite · Клининг{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">Аудит-Lite<span class="brand__dot">·</span>Клининг</a>
+  </header>
+  <main class="page">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
