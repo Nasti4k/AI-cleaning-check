@@ -1,0 +1,203 @@
+{% extends "app/base.html" %}
+
+{% block title %}{{ 'Новый шаблон' if not template else 'Шаблон' }} — Аудит-Lite Клининг{% endblock %}
+{% block meta_description %}Редактор шаблона чек-листа: зоны, пункты, баллы, критические пункты и OCR журнала.{% endblock %}
+
+{% block content %}
+<div class="app-head">
+  <div>
+    <p class="eyebrow"><a href="/app/templates">Шаблоны</a></p>
+    <h1>{{ 'Новый шаблон' if not template else template.title }}</h1>
+  </div>
+  {% if template %}
+  <p class="user-line">{{ 'Черновик' if template.status == 'draft' else 'Опубликован' }}</p>
+  {% endif %}
+</div>
+
+{% if ai_message %}<p class="form-ok" role="status">{{ ai_message }}</p>{% endif %}
+{% if published %}<p class="form-ok" role="status">Шаблон опубликован.</p>{% elif saved %}<p class="form-ok" role="status">Изменения сохранены.</p>{% endif %}
+{% if error %}<p class="form-alert" role="alert">{{ error }}</p>{% endif %}
+{% if errors %}
+<div class="form-alert" role="alert">
+  {% for message in errors %}<p class="form-alert__line">{{ message }}</p>{% endfor %}
+</div>
+{% endif %}
+{% if not editable %}
+<p class="form-alert" role="alert">Шаблон опубликован и уже используется в проверках — редактирование недоступно.</p>
+{% endif %}
+
+{% if not template %}
+<div class="card ai-draft-box">
+  <h2>AI-черновик</h2>
+  <p class="caption">Опишите объект и при желании приложите фото журнала уборки — AI соберёт черновик чек-листа, а вы его поправите.</p>
+  <form class="lead-form" method="post" action="/app/templates/ai-draft" enctype="multipart/form-data" id="ai-draft-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="ai-description">Описание объекта или ниши</label>
+      <textarea id="ai-description" name="ai_description" rows="2" maxlength="1000" placeholder="Ежедневная уборка бизнес-центра: санузлы, кухня, входная группа, лестницы, кабинеты">{{ ai_description|default('') }}</textarea>
+    </div>
+    <div class="field">
+      <label for="ai-journal">Фото журнала уборки (необязательно)</label>
+      <input id="ai-journal" name="ai_journal" type="file" accept="image/*" capture="environment" class="file-input">
+    </div>
+    <button class="btn btn--secondary btn--block" type="submit">Собрать AI-черновик</button>
+  </form>
+</div>
+{% endif %}
+
+<form method="post" action="{{ '/app/templates' if not template else '/app/templates/' ~ template.id }}" id="template-form" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <fieldset class="plain-fieldset" {% if not editable %}disabled{% endif %}>
+    <div class="card form-card">
+      <div class="field">
+        <label for="template-title">Название <span class="req" aria-hidden="true">*</span></label>
+        <input id="template-title" name="title" type="text" maxlength="255" value="{{ form.get('title', '') }}" placeholder="Ежедневная уборка БЦ" required>
+      </div>
+      <div class="field">
+        <label for="template-description">Описание</label>
+        <textarea id="template-description" name="description" rows="2" maxlength="2000">{{ form.get('description', '') }}</textarea>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <h2>Пункты чек-листа</h2>
+      <button type="button" class="btn btn--secondary btn--sm" id="add-item-btn" {% if not editable %}disabled{% endif %}>+ Пункт</button>
+    </div>
+    <p class="caption">Чтобы удалить пункт, очистите его текст. Баллы — от 1 до 10. Для журнала уборки выберите проверку «OCR журнала» и фото обязательно.</p>
+
+    <ul class="item-list" id="items-container">
+      {% for row in rows %}
+      <li class="card item-card">
+        <input type="hidden" name="item-{{ row.index }}-id" value="{{ row.id }}">
+        <div class="field">
+          <label>Зона</label>
+          <input name="item-{{ row.index }}-zone" type="text" maxlength="120" value="{{ row.zone }}" placeholder="Санузлы">
+        </div>
+        <div class="field">
+          <label>Пункт <span class="req" aria-hidden="true">*</span></label>
+          <textarea name="item-{{ row.index }}-text" rows="2" maxlength="1000" placeholder="Зеркала и раковины чистые, без разводов">{{ row.text }}</textarea>
+        </div>
+        <div class="item-card__row">
+          <div class="field">
+            <label>Баллы</label>
+            <input name="item-{{ row.index }}-points" type="number" inputmode="numeric" min="1" max="10" value="{{ row.points }}" class="input-number">
+          </div>
+          <div class="field">
+            <label>Проверка</label>
+            <select name="item-{{ row.index }}-ai_check">
+              <option value="none" {% if row.ai_check == 'none' %}selected{% endif %}>Обычный пункт</option>
+              <option value="journal" {% if row.ai_check == 'journal' %}selected{% endif %}>OCR журнала уборки</option>
+            </select>
+          </div>
+        </div>
+        <div class="check-row">
+          <label class="check"><input type="checkbox" name="item-{{ row.index }}-required_photo" value="1" {% if row.required_photo %}checked{% endif %}> Нужно фото</label>
+          <label class="check"><input type="checkbox" name="item-{{ row.index }}-critical" value="1" {% if row.critical %}checked{% endif %}> Критичный</label>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+
+    <div class="form-actions">
+      <button class="btn btn--lg" type="submit">{{ 'Создать шаблон' if not template else 'Сохранить изменения' }}</button>
+      <a class="btn btn--secondary" href="/app/templates">К списку</a>
+    </div>
+  </fieldset>
+</form>
+
+{% if template and template.status == 'draft' and editable %}
+<form method="post" action="/app/templates/{{ template.id }}/publish" class="publish-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button class="btn btn--block" type="submit">Опубликовать шаблон</button>
+  <p class="caption">Опубликованный шаблон доступен для новых проверок. Пока по нему нет проверок, его можно править.</p>
+</form>
+{% endif %}
+
+{% if template and can_delete %}
+<form method="post" action="/app/templates/{{ template.id }}/delete" class="publish-form" onsubmit="return confirm('Удалить шаблон?');">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button class="btn btn--danger btn--sm" type="submit">Удалить шаблон</button>
+</form>
+{% endif %}
+
+<template id="item-template">
+  <li class="card item-card">
+    <input type="hidden" name="item-__INDEX__-id" value="">
+    <div class="field">
+      <label>Зона</label>
+      <input name="item-__INDEX__-zone" type="text" maxlength="120" placeholder="Санузлы">
+    </div>
+    <div class="field">
+      <label>Пункт <span class="req" aria-hidden="true">*</span></label>
+      <textarea name="item-__INDEX__-text" rows="2" maxlength="1000" placeholder="Опишите пункт проверки"></textarea>
+    </div>
+    <div class="item-card__row">
+      <div class="field">
+        <label>Баллы</label>
+        <input name="item-__INDEX__-points" type="number" inputmode="numeric" min="1" max="10" value="1" class="input-number">
+      </div>
+      <div class="field">
+        <label>Проверка</label>
+        <select name="item-__INDEX__-ai_check">
+          <option value="none" selected>Обычный пункт</option>
+          <option value="journal">OCR журнала уборки</option>
+        </select>
+      </div>
+    </div>
+    <div class="check-row">
+      <label class="check"><input type="checkbox" name="item-__INDEX__-required_photo" value="1"> Нужно фото</label>
+      <label class="check"><input type="checkbox" name="item-__INDEX__-critical" value="1"> Критичный</label>
+    </div>
+  </li>
+</template>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var button = document.getElementById("add-item-btn");
+    var container = document.getElementById("items-container");
+    var template = document.getElementById("item-template");
+    if (button && container && template) {
+      var nextIndex = {{ rows | length }};
+      button.addEventListener("click", function () {
+        var html = template.innerHTML.replaceAll("__INDEX__", String(nextIndex));
+        nextIndex += 1;
+        container.insertAdjacentHTML("beforeend", html);
+      });
+    }
+    var aiForm = document.getElementById("ai-draft-form");
+    if (aiForm) {
+      aiForm.addEventListener("submit", function (event) {
+        var aiButton = aiForm.querySelector('button[type="submit"]');
+        if (aiButton && aiButton.disabled) {
+          event.preventDefault();
+          return;
+        }
+        if (aiButton) {
+          aiButton.disabled = true;
+          aiButton.textContent = "AI собирает черновик…";
+          aiButton.setAttribute("aria-busy", "true");
+        }
+      });
+    }
+    var form = document.getElementById("template-form");
+    if (form) {
+      form.addEventListener("submit", function () {
+        var saveButton = form.querySelector('button[type="submit"]');
+        if (saveButton && saveButton.disabled) { return; }
+        try { sessionStorage.setItem("template-scroll", String(window.scrollY)); } catch (error) { /* ignore */ }
+        if (saveButton) { saveButton.disabled = true; }
+      });
+    }
+    if (window.location.search.indexOf("saved=1") !== -1) {
+      try {
+        var savedY = sessionStorage.getItem("template-scroll");
+        if (savedY !== null) {
+          window.scrollTo(0, Number(savedY));
+        }
+      } catch (error) { /* ignore */ }
+    }
+  })();
+</script>
+{% endblock %}

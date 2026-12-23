@@ -12,7 +12,7 @@
   <meta property="og:description" content="{{ self.meta_description() }}">
   <meta property="og:url" content="{{ settings.app_url }}/">
   <meta property="og:image" content="{{ settings.app_url }}/static/og.png">
-  <meta name="theme-color" content="#0f7b6c">
+  <meta name="theme-color" content="#fffdf8">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/css/app.css">
   {% if settings.ym_counter_id %}
@@ -29,7 +29,10 @@
   <header class="topbar">
     <div class="topbar__inner">
       <a class="brand" href="{% block brand_href %}/{% endblock %}">Аудит-Lite <span class="brand__suffix">Клининг</span></a>
-      <nav class="topbar__nav" aria-label="Навигация">{% block nav %}{% endblock %}</nav>
+      <div class="topbar__right">
+        <nav class="topbar__nav" aria-label="Навигация">{% block nav %}{% endblock %}</nav>
+        {% block topbar_end %}{% endblock %}
+      </div>
     </div>
   </header>
   <main class="{% block main_class %}page{% endblock %}">

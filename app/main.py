@@ -6,7 +6,8 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.deps import AuthRequired
-from app.routers import auth, dashboard, public
+from app.routers import auth, dashboard, inspections, photos, points, public, tasks, team
+from app.routers import templates as templates_router
 from app.templating import render
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -22,6 +23,12 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.include_router(public.router)
 app.include_router(auth.router)
 app.include_router(dashboard.router)
+app.include_router(tasks.router)
+app.include_router(team.router)
+app.include_router(points.router)
+app.include_router(templates_router.router)
+app.include_router(inspections.router)
+app.include_router(photos.router)
 
 
 @app.exception_handler(AuthRequired)

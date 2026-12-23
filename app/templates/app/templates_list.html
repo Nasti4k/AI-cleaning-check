@@ -1,0 +1,56 @@
+{% extends "app/base.html" %}
+
+{% block title %}Шаблоны чек-листов — Аудит-Lite Клининг{% endblock %}
+{% block meta_description %}Шаблоны чек-листов: черновики и опубликованные.{% endblock %}
+
+{% block content %}
+<div class="app-head">
+  <div>
+    <p class="eyebrow">{{ user.workspace.name }}</p>
+    <h1>Шаблоны чек-листов</h1>
+  </div>
+  <p class="user-line">{{ user.name }}, {{ role_label(user.role) }}</p>
+</div>
+
+<div class="app-actions">
+  <a class="btn" href="/app/templates/new">Новый шаблон</a>
+</div>
+
+{% if error %}<p class="form-alert" role="alert">{{ error }}</p>{% endif %}
+
+{% if templates %}
+<ul class="card-list">
+  {% for template in templates %}
+  <li class="card object-card">
+    <div class="object-card__head">
+      <div>
+        <h2>{{ template.title }}</h2>
+        {% if template.description %}<p class="muted">{{ template.description }}</p>{% endif %}
+      </div>
+      <span class="tag {{ 'tag--critical' if template.status == 'draft' else '' }}">
+        {{ 'Черновик' if template.status == 'draft' else 'Опубликован' }}
+      </span>
+    </div>
+    <p class="object-card__meta">Пунктов: <b>{{ item_counts.get(template.id, 0) }}</b></p>
+    <div class="object-card__actions">
+      <a class="btn btn--secondary btn--sm" href="/app/templates/{{ template.id }}/edit">Открыть</a>
+      {% if not used_counts.get(template.id) %}
+      <form method="post" action="/app/templates/{{ template.id }}/delete" onsubmit="return confirm('Удалить шаблон?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn--danger btn--sm">Удалить</button>
+      </form>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="card empty-state">
+  <h2>Шаблонов пока нет</h2>
+  <p class="muted">Создайте первый чек-лист — вручную или с AI-черновиком.</p>
+  <div class="empty-state__actions">
+    <a class="btn" href="/app/templates/new">Новый шаблон</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "app/base.html" %}
+
+{% block title %}{{ task.title }} — Аудит-Lite Клининг{% endblock %}
+{% block meta_description %}Задача по нарушению: взять в работу, фото «после», закрыть.{% endblock %}
+
+{% block content %}
+<div class="app-head">
+  <div>
+    <p class="eyebrow"><a href="/app/tasks">Задачи</a></p>
+    <h1>{{ task.title.replace('Устранить: ', '', 1) if user.role == 'worker' else task.title }}</h1>
+  </div>
+  <p class="user-line">{{ user.name }}, {{ role_label(user.role) }}</p>
+</div>
+
+{% if error %}<p class="form-alert" role="alert">{{ error }}</p>{% endif %}
+
+<div class="card task-detail">
+  <div class="task-card__head">
+    <span class="tag {{ 'tag--done' if task.status == 'closed' else ('tag--critical' if overdue else '') }}">{{ task_status_label(task.status) }}</span>
+    {% if overdue %}<span class="tag tag--critical">Просрочено</span>{% endif %}
+  </div>
+  <p class="caption">
+    Объект: {{ point.name if point else '—' }}{% if point and point.address %}, {{ point.address }}{% endif %}
+  </p>
+  <p class="caption">{% if user.role == 'worker' %}Срок: {{ task.due_at | msk }}{% else %}Ответственный: {{ assignee.name if assignee else '—' }}, срок: {{ task.due_at | msk }}{% endif %}</p>
+  {% if user.role == 'worker' %}
+    {% if item and item.comment %}<p class="task-note">{{ item.comment }}</p>{% endif %}
+  {% else %}
+    <p class="task-description">{{ task.description }}</p>
+    {% if task.reopen_count %}<p class="caption">Возвращалась в работу: {{ task.reopen_count }} раз(а).</p>{% endif %}
+  {% endif %}
+
+  {% if before_photo %}
+  <div class="photo-block">
+    <p class="caption">Фото «до»</p>
+    <img class="photo-preview" src="/app/photos/{{ before_photo.id }}" alt="Фото до устранения нарушения">
+  </div>
+  {% endif %}
+
+  {% if task.status == 'closed' %}
+    {% if after_photo %}
+    <div class="photo-block">
+      <p class="caption">Фото «после»</p>
+      <img class="photo-preview" src="/app/photos/{{ after_photo.id }}" alt="Фото после устранения нарушения">
+    </div>
+    {% endif %}
+    {% if task.close_comment and user.role != 'worker' %}<p class="muted">Комментарий при закрытии: {{ task.close_comment }}</p>{% endif %}
+    <p class="caption">Закрыта: {{ task.closed_at | msk }}</p>
+  {% endif %}
+</div>
+
+{% if user.role == 'worker' %}
+  {% if can_work and task.status != 'closed' %}
+  <div class="card form-card worker-action-card">
+    <h2>Фото «после»</h2>
+    <form class="lead-form" method="post" enctype="multipart/form-data" action="/app/tasks/{{ task.id }}/close">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="after-photo">Сфотографируйте результат</label>
+        <input id="after-photo" name="photo" type="file" accept="image/*" capture="environment" class="file-input" required>
+      </div>
+      <button class="btn btn--lg btn--block" type="submit">Закрыть задачу</button>
+      <p class="caption">Одно фото — задача закроется сразу.</p>
+    </form>
+  </div>
+  {% endif %}
+{% else %}
+  {% if can_work and task.status == 'open' %}
+  <form method="post" action="/app/tasks/{{ task.id }}/start" class="task-action">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn--lg btn--block" type="submit">Взять в работу</button>
+  </form>
+  {% endif %}
+
+  {% if can_work and task.status != 'closed' %}
+  <div class="card form-card">
+    <h2>Закрыть задачу</h2>
+    <p class="caption">Закрыть задачу можно только с фото «после».</p>
+    <form class="lead-form" method="post" enctype="multipart/form-data" action="/app/tasks/{{ task.id }}/close">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="after-photo">Фото «после» <span class="req" aria-hidden="true">*</span></label>
+        <input id="after-photo" name="photo" type="file" accept="image/*" capture="environment" class="file-input" required>
+      </div>
+      <div class="field">
+        <label for="close-comment">Комментарий</label>
+        <textarea id="close-comment" name="comment" rows="2" maxlength="2000" placeholder="Что сделано"></textarea>
+      </div>
+      <button class="btn btn--lg btn--block" type="submit">Закрыть с фото «после»</button>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if can_reopen and task.status == 'closed' %}
+  <form method="post" action="/app/tasks/{{ task.id }}/reopen" class="task-action">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn--secondary btn--block" type="submit">Вернуть в работу</button>
+  </form>
+  {% endif %}
+{% endif %}
+{% endblock %}

@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -5,6 +6,7 @@ from fastapi import Request
 from fastapi.templating import Jinja2Templates
 
 from app.config import get_settings
+from app.services.ocr_parsers import MSK
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -15,7 +17,33 @@ ROLE_LABELS = {
     "inspector": "Супервайзер",
     "worker": "Исполнитель",
 }
+TASK_STATUS_LABELS = {
+    "open": "Открыта",
+    "in_progress": "В работе",
+    "closed": "Закрыта",
+}
 templates.env.globals["role_label"] = lambda role: ROLE_LABELS.get(role, role)
+templates.env.globals["task_status_label"] = lambda status: TASK_STATUS_LABELS.get(status, status)
+
+
+def msk_datetime(value: datetime | None) -> str:
+    if value is None:
+        return "—"
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return value.astimezone(MSK).strftime("%d.%m.%Y %H:%M")
+
+
+def msk_short(value: datetime | None) -> str:
+    if value is None:
+        return "—"
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return value.astimezone(MSK).strftime("%d.%m, %H:%M")
+
+
+templates.env.filters["msk"] = msk_datetime
+templates.env.filters["msk_short"] = msk_short
 
 
 def render(

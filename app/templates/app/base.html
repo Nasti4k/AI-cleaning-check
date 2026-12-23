@@ -5,8 +5,18 @@
 {% block main_class %}page page--wide{% endblock %}
 
 {% block nav %}
-  {% if user.role != 'worker' %}<a class="topbar__link" href="/app">Сводка</a>{% endif %}
+  {% if user.role != 'worker' %}
+  <a class="topbar__link" href="/app">Сводка</a>
+  <a class="topbar__link" href="/app/points">Объекты</a>
+  <a class="topbar__link" href="/app/templates">Шаблоны</a>
+  {% endif %}
   <a class="topbar__link" href="/app/tasks">Задачи</a>
+  {% if user.role == 'owner' %}
+  <a class="topbar__link" href="/app/team">Команда</a>
+  {% endif %}
+{% endblock %}
+
+{% block topbar_end %}
   <form method="post" action="/logout" class="logout-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button type="submit" class="topbar__btn">Выйти</button>

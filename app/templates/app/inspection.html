@@ -1,0 +1,182 @@
+{% extends "app/base.html" %}
+
+{% block title %}Чек-лист: {{ point.name if point else 'объект' }} — Аудит-Lite Клининг{% endblock %}
+{% block meta_description %}Чек-лист проверки объекта.{% endblock %}
+
+{% block content %}
+<div class="app-head app-head--compact">
+  <div>
+    <p class="eyebrow">{{ point.name if point else 'Проверка' }}</p>
+    <h1>Чек-лист</h1>
+  </div>
+  <p class="user-line">{{ answered_count }} / {{ items|length }}</p>
+</div>
+
+{% if error %}<p class="form-alert" role="alert">{{ error }}</p>{% endif %}
+{% if errors %}
+<div class="form-alert" role="alert">
+  {% for message in errors %}<p class="form-alert__line">{{ message }}</p>{% endfor %}
+</div>
+{% endif %}
+
+<div class="check-toolbar">
+  <p class="rail-hint">Листайте вбок →</p>
+  <div class="rail-nav" aria-hidden="true">
+    <button type="button" class="rail-nav__btn" data-rail-dir="-1" aria-label="Предыдущий пункт">←</button>
+    <button type="button" class="rail-nav__btn" data-rail-dir="1" aria-label="Следующий пункт">→</button>
+  </div>
+</div>
+
+<ul class="check-rail" id="checklist-rail" data-focus-item="{{ error_item_id or '' }}">
+  {% for item in items %}
+  {% set photo = photos.get(item.id) %}
+  <li class="check-card" id="item-{{ item.id }}">
+    <div class="check-card__meta">
+      <span>{{ loop.index }} / {{ loop.length }}</span>
+      {% if item.zone %}<span>{{ item.zone }}</span>{% endif %}
+      <span class="check-card__points">{{ item.points }} б.</span>
+    </div>
+    <p class="check-card__text">{{ item.text }}</p>
+
+    {% if photo %}
+    <img class="photo-preview" src="/app/photos/{{ photo.id }}" alt="Фото к пункту">
+    {% endif %}
+
+    {% if item.ai_check == 'journal' %}
+    <div class="ai-mini">
+      {% if photo %}
+      <form method="post" action="/app/inspections/{{ inspection.id }}/items/{{ item.id }}/ai">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn--secondary btn--sm btn--block" type="submit">{{ 'Распознать заново' if item.ai_data else 'Распознать журнал' }}</button>
+      </form>
+      {% endif %}
+      {% if item.ai_data %}
+        {% if item.ai_data.get('error') %}
+        <p class="inline-error">{{ item.ai_data.get('error') }}</p>
+        {% elif item.ai_data.get('missing_dates') is not none %}
+          {% if item.ai_data.get('missing_dates') %}
+          <p class="inline-warn">Пропущены записи: {{ item.ai_data.get('missing_dates')|join(', ') }}</p>
+          {% else %}
+          <p class="inline-ok">Пропусков нет</p>
+          {% endif %}
+          {% if not item.ai_confirmed %}
+          <form method="post" action="/app/inspections/{{ inspection.id }}/items/{{ item.id }}/ai/apply">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn--sm btn--block" type="submit">Применить</button>
+          </form>
+          {% endif %}
+        {% endif %}
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <form class="check-form" method="post" enctype="multipart/form-data" action="/app/inspections/{{ inspection.id }}/items/{{ item.id }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="check-actions">
+        <button class="choice {{ 'choice--yes' if item.answer_bool is true }}" type="submit" name="answer" value="yes">Да</button>
+        <button class="choice {{ 'choice--no' if item.answer_bool is false }}" type="submit" name="answer" value="no">Нет</button>
+      </div>
+      <details class="check-more">
+        <summary>{% if item.ai_check == 'journal' %}Фото журнала{% elif item.required_photo and not photo %}Нужно фото{% else %}Фото и комментарий{% endif %}</summary>
+        <div class="field">
+          <input name="photo" type="file" accept="image/*" capture="environment" class="file-input" aria-label="Фото" data-auto-upload>
+        </div>
+        <div class="field">
+          <input name="comment" type="text" maxlength="500" value="{{ item.comment or '' }}" placeholder="Комментарий" aria-label="Комментарий">
+        </div>
+        <button class="choice choice--save" type="submit">Сохранить</button>
+      </details>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+
+<form method="post" action="/app/inspections/{{ inspection.id }}/submit" class="finish-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button class="btn btn--lg btn--block" type="submit">Завершить проверку</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var rail = document.getElementById("checklist-rail");
+    if (!rail) { return; }
+    var buttons = document.querySelectorAll("[data-rail-dir]");
+    buttons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        var card = rail.querySelector(".check-card");
+        var step = card ? card.getBoundingClientRect().width + 12 : 280;
+        rail.scrollBy({ left: step * Number(button.dataset.railDir), behavior: "smooth" });
+      });
+    });
+    rail.querySelectorAll('input[data-auto-upload]').forEach(function (input) {
+      input.addEventListener("change", function () {
+        if (!input.files || !input.files.length) { return; }
+        var card = input.closest(".check-card");
+        if (card) {
+          try { sessionStorage.setItem("check-card", card.id); } catch (error) { /* ignore */ }
+        }
+        input.form.submit();
+      });
+    });
+
+    function alignTo(card) {
+      var railRect = rail.getBoundingClientRect();
+      var cardRect = card.getBoundingClientRect();
+      rail.scrollLeft += cardRect.left - railRect.left - 16;
+    }
+
+    function cardFromHash() {
+      var id = decodeURIComponent(window.location.hash.slice(1));
+      if (!id) { return null; }
+      var card = document.getElementById(id);
+      return card && rail.contains(card) ? card : null;
+    }
+
+    function restoreCard() {
+      var card = null;
+      var focusId = rail.dataset.focusItem;
+      if (focusId) {
+        var focusCard = document.getElementById(focusId);
+        if (focusCard && rail.contains(focusCard)) { card = focusCard; }
+      }
+      if (!card) { card = cardFromHash(); }
+      if (!card) {
+        try {
+          var saved = sessionStorage.getItem("check-card");
+          var candidate = saved ? document.getElementById(saved) : null;
+          if (candidate && rail.contains(candidate)) { card = candidate; }
+        } catch (error) { /* sessionStorage может быть недоступен */ }
+      }
+      if (card) {
+        alignTo(card);
+        requestAnimationFrame(function () { alignTo(card); });
+        setTimeout(function () { alignTo(card); }, 120);
+      }
+    }
+
+    rail.querySelectorAll("form").forEach(function (form) {
+      form.addEventListener("submit", function (event) {
+        var submitButton = form.querySelector('button[type="submit"]');
+        if (submitButton && submitButton.disabled) {
+          event.preventDefault();
+          return;
+        }
+        var card = form.closest(".check-card");
+        if (card) {
+          try { sessionStorage.setItem("check-card", card.id); } catch (error) { /* ignore */ }
+        }
+        if (submitButton && form.getAttribute("action").endsWith("/ai")) {
+          submitButton.disabled = true;
+          submitButton.textContent = "Распознаю…";
+          submitButton.setAttribute("aria-busy", "true");
+        }
+      });
+    });
+
+    restoreCard();
+    window.addEventListener("hashchange", restoreCard);
+  })();
+</script>
+{% endblock %}

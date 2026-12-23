@@ -12,10 +12,52 @@
   <p class="user-line">{{ user.name }}, {{ role_label(user.role) }}</p>
 </div>
 
-<p class="lead">Здесь будет последний балл по каждому объекту, динамика и открытые задачи.</p>
+{% if rows %}
+<div class="app-actions">
+  <a class="btn" href="/app/inspections/new">Новая проверка</a>
+  <a class="btn btn--secondary" href="/app/templates">Шаблоны</a>
+</div>
 
+<ul class="card-list">
+  {% for row in rows %}
+  <li class="card object-card" id="point-{{ row.point.id }}">
+    <div class="object-card__head">
+      <div>
+        <h2>{{ row.point.name }}</h2>
+        {% if row.point.address %}<p class="muted">{{ row.point.address }}</p>{% endif %}
+      </div>
+      {% if row.latest %}
+      <div class="score">
+        <span class="score__value {{ 'score--ok' if row.latest.passed else 'score--bad' }}">{{ row.latest.score_percent }}%</span>
+        <span class="score__label">{{ 'Пройдена' if row.latest.passed else 'Не пройдена' }}</span>
+      </div>
+      {% else %}
+      <span class="muted">Проверок ещё нет</span>
+      {% endif %}
+    </div>
+    <p class="object-card__meta">
+      {% if row.latest %}
+      Последняя проверка: {{ row.latest.completed_at | msk }}{% if row.dynamics is not none %}, динамика: <b class="{{ 'ok' if row.dynamics >= 0 else 'no' }}">{{ '%+d' % row.dynamics }}%</b>{% else %}, динамика: —{% endif %}
+      {% endif %}
+    </p>
+    <p class="object-card__meta">
+      Открытых задач: <b>{{ row.open_count }}</b>{% if row.overdue_count %}, просрочено: <b class="no">{{ row.overdue_count }}</b>{% endif %}
+    </p>
+    <div class="object-card__actions">
+      <a class="btn btn--secondary" href="/app/inspections/new?point_id={{ row.point.id }}">Новая проверка</a>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="lead">Здесь будет последний балл по каждому объекту, динамика и открытые задачи.</p>
 <div class="card empty-state">
   <h2>Объектов пока нет</h2>
   <p class="muted">Добавьте первый объект и шаблон чек-листа — после первой проверки здесь появится сводка.</p>
+  <div class="empty-state__actions">
+    <a class="btn" href="/app/points">Добавить объект</a>
+    <a class="btn btn--secondary" href="/app/templates">Шаблоны</a>
+  </div>
 </div>
+{% endif %}
 {% endblock %}

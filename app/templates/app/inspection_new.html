@@ -1,0 +1,70 @@
+{% extends "app/base.html" %}
+
+{% block title %}Новая проверка — Аудит-Lite Клининг{% endblock %}
+{% block meta_description %}Создание проверки объекта по шаблону чек-листа.{% endblock %}
+
+{% block content %}
+<div class="app-head">
+  <div>
+    <p class="eyebrow"><a href="/app">Сводка</a></p>
+    <h1>Новая проверка</h1>
+  </div>
+  <p class="user-line">{{ user.name }}, {{ role_label(user.role) }}</p>
+</div>
+
+{% if error %}<p class="form-alert" role="alert">{{ error }}</p>{% endif %}
+
+{% if not points %}
+<div class="card empty-state">
+  <h2>Сначала добавьте объект</h2>
+  <p class="muted">Объект — это БЦ, офис или ТЦ, который вы проверяете.</p>
+  <div class="empty-state__actions"><a class="btn" href="/app/points">Добавить объект</a></div>
+</div>
+{% elif not templates %}
+<div class="card empty-state">
+  <h2>Нет опубликованного шаблона</h2>
+  <p class="muted">Создайте шаблон чек-листа и опубликуйте его.</p>
+  <div class="empty-state__actions"><a class="btn" href="/app/templates">Шаблоны</a></div>
+</div>
+{% elif not workers %}
+<div class="card empty-state">
+  <h2>Нет исполнителя</h2>
+  <p class="muted">Добавьте исполнителя в разделе Команда — на него будут назначаться задачи по нарушениям.</p>
+  <div class="empty-state__actions">
+    {% if user.role == 'owner' %}<a class="btn" href="/app/team">Команда</a>{% endif %}
+  </div>
+</div>
+{% else %}
+<div class="card form-card card--narrow">
+  <form class="lead-form" method="post" action="/app/inspections">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="field">
+      <label for="insp-point">Объект <span class="req" aria-hidden="true">*</span></label>
+      <select id="insp-point" name="point_id" required>
+        {% for point in points %}
+        <option value="{{ point.id }}" {% if selected_point_id == point.id|string %}selected{% endif %}>{{ point.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="insp-template">Шаблон чек-листа <span class="req" aria-hidden="true">*</span></label>
+      <select id="insp-template" name="template_id" required>
+        {% for template in templates %}
+        <option value="{{ template.id }}">{{ template.title }} ({{ template.items|length }} п.)</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="insp-assignee">Ответственный за задачи <span class="req" aria-hidden="true">*</span></label>
+      <select id="insp-assignee" name="assignee_id" required>
+        {% for worker in workers %}
+        <option value="{{ worker.id }}">{{ worker.name }}</option>
+        {% endfor %}
+      </select>
+      <p class="field-hint">На него будут назначены задачи по каждому проваленному пункту.</p>
+    </div>
+    <button class="btn btn--lg btn--block" type="submit">Начать проверку</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

@@ -3,7 +3,7 @@ import re
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from app.models import Event, User, UserSession, Workspace
+from app.models import Event, Task, User, UserSession, Workspace
 from app.security import verify_password
 from app.seed import seed_demo
 
@@ -189,4 +189,6 @@ def test_seed_is_idempotent_and_worker_goes_to_own_tasks(client: TestClient, db_
     tasks = client.get("/app/tasks")
     assert tasks.status_code == 200
     assert "Мои задачи" in tasks.text
-    assert "Задач пока нет" in tasks.text
+    assert "Журнал уборки ведётся ежедневно" in tasks.text
+    assert "Устранить:" not in tasks.text
+    assert db_session.scalar(select(func.count()).select_from(Task)) == 2

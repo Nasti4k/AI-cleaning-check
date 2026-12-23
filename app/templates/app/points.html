@@ -1,0 +1,72 @@
+{% extends "app/base.html" %}
+
+{% block title %}Объекты — Аудит-Lite Клининг{% endblock %}
+{% block meta_description %}Объекты компании: адреса и заказчики.{% endblock %}
+
+{% block content %}
+<div class="app-head">
+  <div>
+    <p class="eyebrow">{{ user.workspace.name }}</p>
+    <h1>Объекты</h1>
+  </div>
+  <p class="user-line">{{ user.name }}, {{ role_label(user.role) }}</p>
+</div>
+
+{% if error %}<p class="form-alert" role="alert">{{ error }}</p>{% endif %}
+
+<div class="app-grid">
+  <section>
+    {% if points %}
+    <ul class="card-list">
+      {% for point in points %}
+      <li class="card object-card">
+        <div class="object-card__head">
+          <div>
+            <h2>{{ point.name }}</h2>
+            {% if point.address %}<p class="muted">{{ point.address }}</p>{% endif %}
+            {% if point.client_name %}<p class="muted">Заказчик: {{ point.client_name }}</p>{% endif %}
+          </div>
+        </div>
+        <div class="object-card__actions">
+          <a class="btn btn--secondary btn--sm" href="/app/points/{{ point.id }}/edit">Редактировать</a>
+          {% if not inspection_counts.get(point.id) %}
+          <form method="post" action="/app/points/{{ point.id }}/delete" onsubmit="return confirm('Удалить объект?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn--danger btn--sm">Удалить</button>
+          </form>
+          {% else %}
+          <span class="muted">Проверок: {{ inspection_counts.get(point.id) }}</span>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="card empty-state">
+      <h2>Объектов пока нет</h2>
+      <p class="muted">Добавьте первый объект — БЦ, офис или ТЦ.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Новый объект</h2>
+    <form class="lead-form" method="post" action="/app/points">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="point-name">Название <span class="req" aria-hidden="true">*</span></label>
+        <input id="point-name" name="name" type="text" maxlength="200" placeholder="БЦ «Север», офис 401" required>
+      </div>
+      <div class="field">
+        <label for="point-address">Адрес</label>
+        <input id="point-address" name="address" type="text" maxlength="300">
+      </div>
+      <div class="field">
+        <label for="point-client">Заказчик</label>
+        <input id="point-client" name="client_name" type="text" maxlength="200">
+      </div>
+      <button class="btn btn--block" type="submit">Добавить объект</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
