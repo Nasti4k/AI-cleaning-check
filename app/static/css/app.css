@@ -120,11 +120,6 @@ p:last-child {
   white-space: nowrap;
 }
 
-.brand__dot {
-  margin: 0 4px;
-  color: var(--accent);
-}
-
 .topbar__nav {
   display: flex;
   align-items: center;

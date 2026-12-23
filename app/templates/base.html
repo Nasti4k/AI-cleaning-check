@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Аудит-Lite · Клининг{% endblock %}</title>
+  <title>{% block title %}Аудит-Lite Клининг{% endblock %}</title>
   <meta name="description" content="{% block meta_description %}Аудит-Lite — контроль качества уборки: AI-чек-лист, проверки с телефона с фото, задачи с фото «после» и отчёт заказчику по ссылке.{% endblock %}">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ru_RU">
-  <meta property="og:site_name" content="Аудит-Lite · Клининг">
+  <meta property="og:site_name" content="Аудит-Lite Клининг">
   <meta property="og:title" content="{{ self.title() }}">
   <meta property="og:description" content="{{ self.meta_description() }}">
   <meta property="og:url" content="{{ settings.app_url }}/">
@@ -28,7 +28,7 @@
 <body class="{% block body_class %}{% endblock %}">
   <header class="topbar">
     <div class="topbar__inner">
-      <a class="brand" href="{% block brand_href %}/{% endblock %}">Аудит-Lite<span class="brand__suffix"><span class="brand__dot">·</span>Клининг</span></a>
+      <a class="brand" href="{% block brand_href %}/{% endblock %}">Аудит-Lite <span class="brand__suffix">Клининг</span></a>
       <nav class="topbar__nav" aria-label="Навигация">{% block nav %}{% endblock %}</nav>
     </div>
   </header>

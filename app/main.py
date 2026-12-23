@@ -12,7 +12,7 @@ from app.templating import render
 BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI(
-    title="Аудит-Lite · Клининг",
+    title="Аудит-Lite Клининг",
     docs_url=None,
     redoc_url=None,
     openapi_url=None,

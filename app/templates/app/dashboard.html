@@ -1,6 +1,6 @@
 {% extends "app/base.html" %}
 
-{% block title %}Сводка — Аудит-Lite · Клининг{% endblock %}
+{% block title %}Сводка — Аудит-Lite Клининг{% endblock %}
 {% block meta_description %}Сводка по объектам: последний балл, динамика, открытые задачи.{% endblock %}
 
 {% block content %}
@@ -9,7 +9,7 @@
     <p class="eyebrow">{{ user.workspace.name }}</p>
     <h1>Сводка по объектам</h1>
   </div>
-  <p class="user-line">{{ user.name }} · {{ role_label(user.role) }}</p>
+  <p class="user-line">{{ user.name }}, {{ role_label(user.role) }}</p>
 </div>
 
 <p class="lead">Здесь будет последний балл по каждому объекту, динамика и открытые задачи.</p>

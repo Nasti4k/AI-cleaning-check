@@ -1,7 +1,7 @@
 [project]
 name = "audit-lite"
 version = "0.1.0"
-description = "Аудит-Lite · Клининг — лёгкий контроль качества уборки"
+description = "Аудит-Lite Клининг — лёгкий контроль качества уборки"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.115",

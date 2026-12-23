@@ -6,7 +6,7 @@
 
 ## Стек
 
-Python 3.12 · FastAPI · Jinja2 · HTMX · SQLAlchemy 2.0 · Alembic · PostgreSQL 16 · Pydantic v2 · Pillow · httpx → OpenRouter · pytest · ruff · Docker Compose · Yandex Cloud.
+Python 3.12, FastAPI, Jinja2, HTMX, SQLAlchemy 2.0, Alembic, PostgreSQL 16, Pydantic v2, Pillow, httpx → OpenRouter, pytest, ruff, Docker Compose, Yandex Cloud.
 
 ## Быстрый старт
 
