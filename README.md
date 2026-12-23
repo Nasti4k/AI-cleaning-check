@@ -1,4 +1,4 @@
-# Аудит-Lite · Клининг
+# Аудит-Lite Клининг
 
 Лёгкий сервис контроля качества уборки для клининговых компаний с 3–30 объектами коммерческой уборки (БЦ, офисы, ТЦ, франшизы).
 
@@ -11,7 +11,28 @@ Python 3.12 · FastAPI · Jinja2 · HTMX · SQLAlchemy 2.0 · Alembic · Postgre
 ## Быстрый старт
 
 ```bash
-cp .env.example .env   # заполнить ключи
+cp .env.example .env   # при необходимости заполнить ключи
 docker compose up -d --build
 # приложение: http://localhost:8000
+```
+
+При старте применяются миграции и создаются демо-данные. Если порт 8000 занят: `APP_PORT=8010 docker compose up -d --build`.
+
+## Демо-доступы
+
+При `DEMO_MODE=true` аккаунты показаны на `/login` (пароль у всех `demo12345`):
+
+- `owner@demo.local` — владелец
+- `inspector@demo.local` — супервайзер
+- `worker@demo.local` — исполнитель (Мария)
+
+## Публичный адрес
+
+https://bba48627tj6ujldog82l.containers.yandexcloud.net/
+
+## Проверки
+
+```bash
+uv run ruff check .
+uv run pytest          # интеграционные тесты с БД включаются при заданном TEST_DATABASE_URL
 ```
