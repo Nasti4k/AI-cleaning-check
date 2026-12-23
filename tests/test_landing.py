@@ -36,6 +36,8 @@ def test_landing_renders_without_db():
     assert 'id="lead-form"' in html
     assert "Запустить бесплатный пилот" in html
     assert 'href="/privacy"' in html
+    assert 'href="/static/css/app.css"' in html
+    assert 'href="/static/favicon.svg"' in html
     assert 'property="og:image"' in html
     assert 'name="website"' in html  # honeypot
     if not get_settings().ym_counter_id:
