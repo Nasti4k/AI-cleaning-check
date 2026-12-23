@@ -1,0 +1,40 @@
+# Секреты и локальные ключи — никогда не коммитим
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+key.json
+*service-account*.json
+.yandex-cloud/
+.ssh/
+deploy/secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Данные, загрузки, дампы
+uploads/
+data/
+*.sqlite3
+*.db
+*.dump
+
+# Исходное ТЗ работодателя — только локально
+*.docx
+
+# Логи, IDE, ОС
+*.log
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
