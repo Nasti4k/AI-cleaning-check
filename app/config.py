@@ -15,10 +15,17 @@ class Settings(BaseSettings):
     app_url: str = "http://localhost:8000"
     app_domain: str = ""
     database_url: str = "postgresql+psycopg://audit:audit@db:5432/auditlite"
-    upload_dir: str = "/data/uploads"
+    upload_dir: str = "data/uploads"
 
-    ai_provider: str = "openrouter"
-    openrouter_api_key: str = ""
+    storage_backend: str = "local"
+    s3_endpoint: str = "https://storage.yandexcloud.net"
+    s3_bucket: str = ""
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+
+    ai_provider: str = "yandex"
+    ai_base_url: str = "https://ai.api.cloud.yandex.net/v1"
+    ai_api_key: str = ""
     ai_text_model: str = ""
     ai_vision_model: str = ""
 

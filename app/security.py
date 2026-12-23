@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
-from fastapi import Request
+from fastapi import HTTPException, Request
 
 from app.config import get_settings
 
@@ -42,6 +42,14 @@ def csrf_valid(expected: str, provided: str) -> bool:
     if not expected or not provided:
         return False
     return hmac.compare_digest(expected, provided)
+
+
+def require_csrf(request: Request, token: str = "") -> None:
+    """CSRF для POST-форм кабинета: hidden-input или заголовок X-CSRF-Token (HTMX)."""
+    session = getattr(request.state, "session", None)
+    provided = token or request.headers.get("X-CSRF-Token", "")
+    if session is None or not csrf_valid(session.csrf_token, provided):
+        raise HTTPException(status_code=403, detail="Неверный CSRF-токен")
 
 
 def is_origin_allowed(request: Request) -> bool:

@@ -1,0 +1,54 @@
+from types import SimpleNamespace
+
+from app.services.scoring import calculate_score, round_half_up_percent, score_dynamics
+
+
+def _item(points: int, passed: bool, critical: bool = False) -> SimpleNamespace:
+    return SimpleNamespace(points=points, passed=passed, critical=critical)
+
+
+def test_full_score_passes():
+    result = calculate_score([_item(10, True), _item(5, True)])
+    assert result.max_points == 15
+    assert result.earned_points == 15
+    assert result.score_percent == 100
+    assert result.critical_failed is False
+    assert result.passed is True
+
+
+def test_partial_score_and_half_up_rounding():
+    result = calculate_score([_item(2, True), _item(1, False)])
+    assert result.score_percent == 67
+    assert round_half_up_percent(5, 8) == 63
+    assert round_half_up_percent(1, 2) == 50
+    assert round_half_up_percent(0, 5) == 0
+    assert round_half_up_percent(5, 0) == 0
+
+
+def test_critical_failure_blocks_pass_even_with_high_score():
+    result = calculate_score([_item(90, True), _item(10, False, critical=True)])
+    assert result.score_percent == 90
+    assert result.critical_failed is True
+    assert result.passed is False
+
+
+def test_score_boundary_85_and_empty_template():
+    exactly_85 = calculate_score([_item(85, True), _item(15, False)])
+    assert exactly_85.score_percent == 85
+    assert exactly_85.passed is True
+
+    below_85 = calculate_score([_item(84, True), _item(16, False)])
+    assert below_85.passed is False
+
+    empty = calculate_score([])
+    assert empty.max_points == 0
+    assert empty.score_percent == 0
+    assert empty.passed is False
+
+
+def test_score_dynamics():
+    assert score_dynamics(70, 85) == 15
+    assert score_dynamics(90, 80) == -10
+    assert score_dynamics(80, 80) == 0
+    assert score_dynamics(None, 80) is None
+    assert score_dynamics(80, None) is None
