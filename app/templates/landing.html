@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+
+{% block title %}Аудит-Lite — контроль качества уборки за 10 минут | чек-листы, фото, отчёты{% endblock %}
+{% block meta_description %}Лёгкий сервис для клининговых компаний с 3–30 объектами: AI-чек-лист, проверки с телефона с фото, задачи с фото «после» и отчёт заказчику по ссылке. 14 дней бесплатно.{% endblock %}
+
+{% block body_class %}landing-body{% endblock %}
+{% block main_class %}landing{% endblock %}
+
+{% block nav %}
+<a class="topbar__link" href="/login">Войти</a>
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="container hero__grid">
+    <div class="hero__text">
+      <p class="eyebrow">Контроль качества уборки</p>
+      <h1>Контроль качества уборки за 10 минут</h1>
+      <p class="lead">AI-чек-лист, обход объекта с телефона с фото, задачи с фото «после» и отчёт заказчику одной ссылкой. Для клининговых компаний с 3–30 объектами.</p>
+      <div class="hero__actions">
+        <a class="btn btn--lg" href="#lead" data-cta="hero">Запустить бесплатный пилот</a>
+        <a class="link-quiet" href="/login">Войти</a>
+      </div>
+      <p class="caption">14 дней бесплатно · без карты · настройка за вечер.</p>
+    </div>
+
+    <div class="phone" aria-hidden="true">
+      <div class="phone__bar"></div>
+      <div class="phone__screen">
+        <div class="phone__head">
+          <span class="phone__title">БЦ «Север» · уборка</span>
+          <span class="phone__score">92%</span>
+        </div>
+        <p class="phone__status">Проверка пройдена</p>
+        <ul class="phone__list">
+          <li><span>Санузлы · сантехника</span><b class="ok">Да</b></li>
+          <li><span>Кухня · столешницы</span><b class="ok">Да</b></li>
+          <li><span>Входная группа · полы</span><b class="ok">Да</b></li>
+          <li><span>Лестницы · поручни</span><b class="no">Нет</b></li>
+        </ul>
+        <div class="phone__task">
+          <span class="phone__task-label">Задача исполнителю</span>
+          <span>Устранить: поручни без пыли</span>
+          <span class="phone__task-meta">до завтра · фото «после»</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="pain">
+  <div class="container">
+    <h2>Знакомо?</h2>
+    <ul class="pain-grid">
+      <li class="card card--pain">Заказчик пишет «у нас грязно», а доказать, что зона убрана, нечем.</li>
+      <li class="card card--pain">Супервайзер объезжает объекты и потом вручную собирает отчёт в WhatsApp.</li>
+      <li class="card card--pain">Замечание зафиксировали, но переделку никто не проверил и не закрыл.</li>
+      <li class="card card--pain">Журнал уборки заполняют «как получится», пропуски всплывают на проверке.</li>
+    </ul>
+    <p class="transition">Аудит-Lite закрывает один процесс: проверил → назначил → проверил «после» → показал заказчику.</p>
+  </div>
+</section>
+
+<section class="section section--tint" id="how">
+  <div class="container">
+    <p class="eyebrow">Как это работает</p>
+    <h2>Три шага от обхода до отчёта</h2>
+    <ol class="steps">
+      <li class="card step">
+        <span class="step__num">1</span>
+        <h3>Опишите объект словами</h3>
+        <p>AI подготовит черновик чек-листа: зоны, пункты, баллы, критичные зоны, обязательные фото. Вы правите и публикуете.</p>
+      </li>
+      <li class="card step">
+        <span class="step__num">2</span>
+        <h3>Проведите проверку с телефона</h3>
+        <p>«Да/Нет», комментарий, фото. Итоговый балл считается сразу; из каждого замечания создаётся задача исполнителю с дедлайном.</p>
+      </li>
+      <li class="card step">
+        <span class="step__num">3</span>
+        <h3>Закройте задачу и покажите отчёт</h3>
+        <p>Исполнитель прикрепляет фото «после». Заказчик открывает отчёт по ссылке — с фото, баллом и статусами задач — или сохраняет PDF.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="section" id="benefits">
+  <div class="container">
+    <p class="eyebrow">Что меняется</p>
+    <h2>Боль → результат</h2>
+    <div class="benefit-grid">
+      <article class="card benefit">
+        <p class="benefit__pain">Спор с заказчиком «убрали / не убрали»</p>
+        <p class="benefit__solution">Фото и комментарий по каждому пункту, публичная ссылка отчёта.</p>
+      </article>
+      <article class="card benefit">
+        <p class="benefit__pain">Долгие объезды и ручные отчёты</p>
+        <p class="benefit__solution">Чек-лист и отчёт собираются на телефоне за минуты.</p>
+      </article>
+      <article class="card benefit">
+        <p class="benefit__pain">Переделки теряются</p>
+        <p class="benefit__solution">Задача создаётся из каждого провала, закрыть её можно только с фото «после».</p>
+      </article>
+      <article class="card benefit">
+        <p class="benefit__pain">Владелец не видит картину</p>
+        <p class="benefit__solution">Сводка по объектам: последний балл, динамика, открытые и просроченные задачи.</p>
+      </article>
+      <article class="card benefit">
+        <p class="benefit__pain">Бумажный журнал уборки</p>
+        <p class="benefit__solution">Фото страницы → AI распознаёт записи и пропущенные дни → вы подтверждаете результат.</p>
+      </article>
+    </div>
+    <p class="note">AI не принимает решения за вас: черновик шаблона и распознанный журнал всегда подтверждает человек.</p>
+  </div>
+</section>
+
+<section class="section section--tint" id="checklist">
+  <div class="container">
+    <p class="eyebrow">Пример</p>
+    <h2>Пункты чек-листа: ежедневная уборка БЦ</h2>
+    <ul class="check-grid">
+      <li class="check-item"><span class="check-item__zone">Санузлы</span><span class="check-item__text">Сантехника чистая, нет следов налёта</span><span class="check-item__meta"><b>5 баллов</b><span class="tag">фото</span><span class="tag tag--critical">критичный</span></span></li>
+      <li class="check-item"><span class="check-item__zone">Санузлы</span><span class="check-item__text">Расходники пополнены (бумага, мыло)</span><span class="check-item__meta"><b>3 балла</b><span class="tag">фото</span></span></li>
+      <li class="check-item"><span class="check-item__zone">Кухня</span><span class="check-item__text">Столешницы и раковины чистые</span><span class="check-item__meta"><b>4 балла</b><span class="tag">фото</span></span></li>
+      <li class="check-item"><span class="check-item__zone">Входная группа</span><span class="check-item__text">Полы чистые, нет следов обуви и мусора</span><span class="check-item__meta"><b>4 балла</b><span class="tag">фото</span><span class="tag tag--critical">критичный</span></span></li>
+      <li class="check-item"><span class="check-item__zone">Лестницы</span><span class="check-item__text">Поручни и ступени без пыли</span><span class="check-item__meta"><b>3 балла</b></span></li>
+      <li class="check-item"><span class="check-item__zone">Кабинеты</span><span class="check-item__text">Мусорные корзины пусты, полы чистые</span><span class="check-item__meta"><b>3 балла</b></span></li>
+      <li class="check-item"><span class="check-item__zone">Документация</span><span class="check-item__text">Журнал уборки ведётся ежедневно, пропусков нет</span><span class="check-item__meta"><b>5 баллов</b><span class="tag">фото</span></span></li>
+    </ul>
+    <p class="caption">Порог прохождения — 85%; один провал критичного пункта — проверка не пройдена.</p>
+  </div>
+</section>
+
+<section class="section" id="pricing">
+  <div class="container">
+    <p class="eyebrow">Тарифы</p>
+    <h2>Прозрачная цена пилота</h2>
+    <p class="section__lead">14 дней бесплатно на любом тарифе. Цены — гипотеза для пилота.</p>
+    <div class="pricing-grid">
+      <article class="card price">
+        <h3>Старт</h3>
+        <p class="price__value">1 990 ₽<span>/мес.</span></p>
+        <ul class="price__list">
+          <li>До 3 объектов</li>
+          <li>5 пользователей</li>
+          <li>AI-шаблоны, проверки с фото, задачи, отчёты</li>
+        </ul>
+        <a class="btn btn--secondary btn--block" href="#lead" data-cta="pricing-start">Запустить бесплатный пилот</a>
+      </article>
+      <article class="card price price--featured">
+        <span class="price__badge">Хит</span>
+        <h3>Бизнес</h3>
+        <p class="price__value">3 990 ₽<span>/мес.</span></p>
+        <ul class="price__list">
+          <li>До 10 объектов</li>
+          <li>20 пользователей</li>
+          <li>Всё из «Старт»</li>
+          <li>OCR журнала уборки, сводка и воронка</li>
+        </ul>
+        <a class="btn btn--block" href="#lead" data-cta="pricing-business">Запустить бесплатный пилот</a>
+      </article>
+      <article class="card price">
+        <h3>Сеть</h3>
+        <p class="price__value">6 990 ₽<span>/мес.</span></p>
+        <ul class="price__list">
+          <li>До 30 объектов</li>
+          <li>Пользователи без ограничений</li>
+          <li>Приоритетная поддержка</li>
+          <li>Для франшиз и крупных подрядчиков</li>
+        </ul>
+        <a class="btn btn--secondary btn--block" href="#lead" data-cta="pricing-network">Запустить бесплатный пилот</a>
+      </article>
+    </div>
+    <p class="caption caption--center">Один предотвращённый штраф или спорный акт окупает подписку на месяцы. Не уверены — начните с пилота: 14 дней, без оплаты и карты.</p>
+  </div>
+</section>
+
+<section class="section section--tint" id="faq">
+  <div class="container container--narrow">
+    <p class="eyebrow">Вопросы</p>
+    <h2>Частые вопросы</h2>
+    <div class="faq">
+      <details>
+        <summary>Нужно ли устанавливать приложение?</summary>
+        <p>Нет. Всё работает в браузере телефона: проверка, фото с камеры, задачи. Для заказчика отчёт тоже открывается по ссылке без установки.</p>
+      </details>
+      <details>
+        <summary>Сколько занимает настройка?</summary>
+        <p>Вечер: описали объект, поправили черновик чек-листа, добавили сотрудников. AI-черновик можно использовать как есть или переписать под себя.</p>
+      </details>
+      <details>
+        <summary>Что если AI ошибётся в чек-листе или журнале?</summary>
+        <p>Черновик шаблона и распознанный журнал — всегда предпросмотр. Ничего не публикуется и не становится нарушением без подтверждения человека. Если распознать не удалось — заполняете вручную.</p>
+      </details>
+      <details>
+        <summary>Как считается балл?</summary>
+        <p>Каждый пункт имеет вес. Балл — сумма пройденных пунктов, делённая на максимум. Проверка пройдена при 85% и выше, если не провален ни один критичный пункт.</p>
+      </details>
+      <details>
+        <summary>Что видит заказчик?</summary>
+        <p>Отчёт по ссылке: объект, дата, балл, статус, пункты с фото и комментариями, задачи и фото «после». Ссылка не индексируется поисковиками.</p>
+      </details>
+      <details>
+        <summary>Кто может закрыть задачу?</summary>
+        <p>Исполнитель — только свои задачи, и только прикрепив фото «после». Вернуть задачу в работу может владелец или супервайзер.</p>
+      </details>
+      <details>
+        <summary>Можно ли выгрузить отчёт в PDF?</summary>
+        <p>Да, со страницы отчёта — печать в PDF средствами браузера.</p>
+      </details>
+      <details>
+        <summary>Что не входит?</summary>
+        <p>Биллинг, интеграции с 1С/CRM, нативные приложения, офлайн-режим. Мы делаем один процесс хорошо.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="section cta-final">
+  <div class="container container--narrow cta-final__inner">
+    <h2>Наведите порядок в контроле качества за 14 дней</h2>
+    <p class="section__lead">Покажем продукт на вашем объекте, поможем собрать первый чек-лист и запустим пилот. Без оплаты и карты.</p>
+    <a class="btn btn--lg" href="#lead" data-cta="final">Запустить бесплатный пилот</a>
+  </div>
+</section>
+
+<section class="section section--tint" id="lead">
+  <div class="container container--form">
+    <p class="eyebrow">Пилот</p>
+    <h2>Запустить бесплатный пилот</h2>
+    <p class="section__lead">Ответим в течение рабочего дня и договоримся о короткой демонстрации.</p>
+    <div class="card form-card">
+      {% include "partials/lead_form.html" %}
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container footer__inner">
+    <span>© Аудит-Lite</span>
+    <a href="/privacy">Политика обработки персональных данных</a>
+    {% if settings.contact %}<span>Контакт: {{ settings.contact }}</span>{% endif %}
+  </div>
+</footer>
+
+<div class="sticky-cta">
+  <a class="btn btn--block" href="#lead" data-cta="sticky">Запустить бесплатный пилот</a>
+</div>
+{% endblock %}

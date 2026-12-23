@@ -367,7 +367,8 @@ class Lead(Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     company: Mapped[str] = mapped_column(String(200), nullable=False)
     contact: Mapped[str] = mapped_column(String(255), nullable=False)
-    objects_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Диапазон из формы: 1-3 / 4-10 / 11-30 / 30+ (или NULL, если не выбрано).
+    objects_count: Mapped[str | None] = mapped_column(String(20), nullable=True)
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     utm: Mapped[dict] = mapped_column(
         JSONB,

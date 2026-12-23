@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Заявка получена — Аудит-Lite · Клининг{% endblock %}
+{% block main_class %}page page--narrow{% endblock %}
+
+{% block content %}
+<section class="hero hero--simple">
+  <p class="eyebrow">Готово</p>
+  <h1>Заявка получена</h1>
+  <p class="lead">Свяжемся с вами в течение рабочего дня и договоримся о короткой демонстрации.</p>
+  <div class="hero__actions">
+    <a class="btn" href="/">На главную</a>
+    <a class="btn btn--secondary" href="/login">Войти</a>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if settings.ym_counter_id %}
+<script>
+  if (window.ym && window.YM_COUNTER_ID) {
+    window.ym(window.YM_COUNTER_ID, "reachGoal", "lead_submitted");
+  }
+</script>
+{% endif %}
+{% endblock %}

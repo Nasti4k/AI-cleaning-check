@@ -3,16 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="{% block meta_description %}Аудит-Lite — контроль качества уборки: AI-чек-лист, проверки с телефона с фото, задачи с фото «после» и отчёт заказчику по ссылке.{% endblock %}">
   <title>{% block title %}Аудит-Lite · Клининг{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}Аудит-Lite — контроль качества уборки: AI-чек-лист, проверки с телефона с фото, задачи с фото «после» и отчёт заказчику по ссылке.{% endblock %}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Аудит-Lite · Клининг">
+  <meta property="og:title" content="{{ self.title() }}">
+  <meta property="og:description" content="{{ self.meta_description() }}">
+  <meta property="og:url" content="{{ settings.app_url }}/">
+  <meta property="og:image" content="{{ settings.app_url }}/static/og.png">
+  <meta name="theme-color" content="#0f7b6c">
+  <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
+  {% if settings.ym_counter_id %}
+  <script>
+    (function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r){return;}}k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js","ym");
+    ym({{ settings.ym_counter_id | tojson }}, "init", {clickmap:true, trackLinks:true, accurateTrackBounce:true});
+    window.YM_COUNTER_ID = {{ settings.ym_counter_id | tojson }};
+  </script>
+  <noscript><div><img src="https://mc.yandex.ru/watch/{{ settings.ym_counter_id }}" style="position:absolute; left:-9999px;" alt=""></div></noscript>
+  {% endif %}
+  {% block head_extra %}{% endblock %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <header class="topbar">
-    <a class="brand" href="/">Аудит-Lite<span class="brand__dot">·</span>Клининг</a>
+    <div class="topbar__inner">
+      <a class="brand" href="/">Аудит-Lite<span class="brand__dot">·</span>Клининг</a>
+      <nav class="topbar__nav" aria-label="Навигация">{% block nav %}{% endblock %}</nav>
+    </div>
   </header>
-  <main class="page">
+  <main class="{% block main_class %}page{% endblock %}">
     {% block content %}{% endblock %}
   </main>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

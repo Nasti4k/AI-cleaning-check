@@ -22,9 +22,8 @@ class Settings(BaseSettings):
     ai_text_model: str = ""
     ai_vision_model: str = ""
 
-    telegram_bot_token: str = ""
-    telegram_chat_id: str = ""
     ym_counter_id: str = ""
+    contact: str = ""
 
     demo_mode: bool = True
 
