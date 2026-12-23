@@ -1,6 +1,33 @@
+import re
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ALLOWED_OBJECTS = ("1-3", "4-10", "11-30", "30+")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class RegisterIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    company: str = Field(min_length=1, max_length=200)
+    name: str = Field(min_length=1, max_length=200)
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=8, max_length=200)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        value = value.lower()
+        if not EMAIL_RE.match(value):
+            raise ValueError("Некорректный email")
+        return value
+
+
+class LoginIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    email: str = Field(min_length=1, max_length=255)
+    password: str = Field(min_length=1, max_length=200)
 
 
 class LeadIn(BaseModel):

@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.."
 # пока облачная БД ещё не подключена.
 if [ "${RUN_MIGRATIONS:-1}" = "1" ]; then
   alembic upgrade head
+  python -m app.seed
 fi
 
 exec uvicorn app.main:app \

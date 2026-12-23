@@ -162,6 +162,12 @@ p:last-child {
   padding: 24px 0;
 }
 
+.page .hero {
+  padding: 8px 0 20px;
+  background: none;
+  border-bottom: 0;
+}
+
 .hero__actions {
   display: flex;
   flex-wrap: wrap;
@@ -817,6 +823,121 @@ textarea[aria-invalid="true"] {
 
 .prose li + li {
   margin-top: 4px;
+}
+
+/* Авторизация и кабинет */
+
+.brand__suffix {
+  white-space: nowrap;
+}
+
+.topbar__btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--accent-dark);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.topbar__btn:hover,
+.topbar__btn:focus-visible {
+  text-decoration: underline;
+}
+
+.logout-form {
+  display: inline-flex;
+  margin: 0;
+}
+
+.page--wide {
+  max-width: 960px;
+}
+
+.app-body .topbar__nav {
+  gap: 8px;
+}
+
+@media (max-width: 420px) {
+  .app-body .brand__suffix {
+    display: none;
+  }
+}
+
+.app-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 12px;
+}
+
+.app-head h1 {
+  margin-bottom: 0;
+}
+
+.user-line {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.empty-state {
+  margin-top: 20px;
+  text-align: center;
+}
+
+.empty-state h2 {
+  font-size: 20px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.form-alt {
+  margin: 16px 0 0;
+  font-size: 15px;
+}
+
+.field-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.demo-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.demo-box__title {
+  margin: 0 0 6px;
+  font-weight: 700;
+}
+
+.demo-box__list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+
+.demo-box code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-size: 14px;
 }
 
 /* Планшет и десктоп */

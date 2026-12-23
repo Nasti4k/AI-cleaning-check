@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}{{ status_code }} — Аудит-Lite · Клининг{% endblock %}
+{% block meta_description %}Страница недоступна.{% endblock %}
+{% block main_class %}page page--narrow{% endblock %}
+
+{% block content %}
+<section class="hero hero--simple">
+  <p class="eyebrow">Ошибка {{ status_code }}</p>
+  <h1>{{ 'Доступ запрещён' if status_code == 403 else 'Ничего не найдено' }}</h1>
+  <p class="lead">{{ message }}</p>
+  <div class="hero__actions">
+    {% if user %}
+    <a class="btn" href="/app">В кабинет</a>
+    {% else %}
+    <a class="btn" href="/">На главную</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

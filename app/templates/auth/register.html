@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Регистрация компании — Аудит-Lite · Клининг{% endblock %}
+{% block meta_description %}Зарегистрируйте компанию в Аудит-Lite · Клининг и начните контроль качества уборки.{% endblock %}
+{% block main_class %}page page--narrow{% endblock %}
+
+{% block nav %}
+<a class="topbar__link" href="/login">Войти</a>
+{% endblock %}
+
+{% block content %}
+<section class="hero hero--simple">
+  <p class="eyebrow">Кабинет</p>
+  <h1>Регистрация компании</h1>
+  <p class="lead">Создайте аккаунт владельца — и сможете добавить сотрудников и запустить первую проверку.</p>
+</section>
+
+<div class="card form-card">
+  {% if errors.get('form') %}
+  <p class="form-alert" role="alert">{{ errors.form }}</p>
+  {% endif %}
+  {% if errors and not errors.get('form') %}
+  <p class="form-alert" role="alert">Проверьте выделенные поля.</p>
+  {% endif %}
+  <form class="lead-form" method="post" action="/register" novalidate>
+    <div class="field">
+      <label for="reg-company">Компания <span class="req" aria-hidden="true">*</span></label>
+      <input id="reg-company" name="company" type="text" autocomplete="organization" maxlength="200"
+             value="{{ form.get('company', '') }}" placeholder="Название клининговой компании" required
+             {% if errors.get('company') %}aria-invalid="true" aria-describedby="reg-company-error"{% endif %}>
+      {% if errors.get('company') %}<p class="field-error" id="reg-company-error">{{ errors.company }}</p>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="reg-name">Ваше имя <span class="req" aria-hidden="true">*</span></label>
+      <input id="reg-name" name="name" type="text" autocomplete="name" maxlength="200"
+             value="{{ form.get('name', '') }}" required
+             {% if errors.get('name') %}aria-invalid="true" aria-describedby="reg-name-error"{% endif %}>
+      {% if errors.get('name') %}<p class="field-error" id="reg-name-error">{{ errors.name }}</p>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="reg-email">Email <span class="req" aria-hidden="true">*</span></label>
+      <input id="reg-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="255"
+             value="{{ form.get('email', '') }}" required
+             {% if errors.get('email') %}aria-invalid="true" aria-describedby="reg-email-error"{% endif %}>
+      {% if errors.get('email') %}<p class="field-error" id="reg-email-error">{{ errors.email }}</p>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="reg-password">Пароль <span class="req" aria-hidden="true">*</span></label>
+      <input id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8"
+             maxlength="200" required
+             {% if errors.get('password') %}aria-invalid="true" aria-describedby="reg-password-error"{% endif %}>
+      {% if errors.get('password') %}
+      <p class="field-error" id="reg-password-error">{{ errors.password }}</p>
+      {% else %}
+      <p class="field-hint">Минимум 8 символов.</p>
+      {% endif %}
+    </div>
+
+    <button class="btn btn--lg btn--block" type="submit">Создать компанию</button>
+  </form>
+  <p class="form-alt">Уже есть аккаунт? <a href="/login">Войти</a></p>
+</div>
+{% endblock %}

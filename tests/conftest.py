@@ -25,7 +25,7 @@ def test_engine():
 @pytest.fixture()
 def db_session(test_engine) -> Generator[Session, None, None]:
     with test_engine.begin() as conn:
-        conn.execute(text("TRUNCATE TABLE leads RESTART IDENTITY CASCADE"))
+        conn.execute(text("TRUNCATE TABLE workspaces, leads RESTART IDENTITY CASCADE"))
     session_factory = sessionmaker(bind=test_engine, autoflush=False, expire_on_commit=False)
     session = session_factory()
     try:

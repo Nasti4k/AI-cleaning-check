@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block brand_href %}/app{% endblock %}
+{% block body_class %}app-body{% endblock %}
+{% block main_class %}page page--wide{% endblock %}
+
+{% block nav %}
+  {% if user.role != 'worker' %}<a class="topbar__link" href="/app">Сводка</a>{% endif %}
+  <a class="topbar__link" href="/app/tasks">Задачи</a>
+  <form method="post" action="/logout" class="logout-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="topbar__btn">Выйти</button>
+  </form>
+{% endblock %}

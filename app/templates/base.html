@@ -28,7 +28,7 @@
 <body class="{% block body_class %}{% endblock %}">
   <header class="topbar">
     <div class="topbar__inner">
-      <a class="brand" href="/">Аудит-Lite<span class="brand__dot">·</span>Клининг</a>
+      <a class="brand" href="{% block brand_href %}/{% endblock %}">Аудит-Lite<span class="brand__suffix"><span class="brand__dot">·</span>Клининг</span></a>
       <nav class="topbar__nav" aria-label="Навигация">{% block nav %}{% endblock %}</nav>
     </div>
   </header>

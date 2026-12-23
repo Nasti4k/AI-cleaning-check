@@ -1,0 +1,18 @@
+{% extends "app/base.html" %}
+
+{% block title %}{{ 'Мои задачи' if user.role == 'worker' else 'Задачи' }} — Аудит-Lite · Клининг{% endblock %}
+{% block meta_description %}Задачи по нарушениям: взять в работу, фото «после», закрыть.{% endblock %}
+
+{% block content %}
+<div class="app-head">
+  <div>
+    <p class="eyebrow">{{ user.workspace.name }}</p>
+    <h1>{{ 'Мои задачи' if user.role == 'worker' else 'Задачи' }}</h1>
+  </div>
+  <p class="user-line">{{ user.name }} · {{ role_label(user.role) }}</p>
+</div>
+
+<div class="card empty-state">
+  <p class="muted">Задач пока нет.</p>
+</div>
+{% endblock %}

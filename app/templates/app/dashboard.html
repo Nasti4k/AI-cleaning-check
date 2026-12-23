@@ -1,0 +1,21 @@
+{% extends "app/base.html" %}
+
+{% block title %}Сводка — Аудит-Lite · Клининг{% endblock %}
+{% block meta_description %}Сводка по объектам: последний балл, динамика, открытые задачи.{% endblock %}
+
+{% block content %}
+<div class="app-head">
+  <div>
+    <p class="eyebrow">{{ user.workspace.name }}</p>
+    <h1>Сводка по объектам</h1>
+  </div>
+  <p class="user-line">{{ user.name }} · {{ role_label(user.role) }}</p>
+</div>
+
+<p class="lead">Здесь будет последний балл по каждому объекту, динамика и открытые задачи.</p>
+
+<div class="card empty-state">
+  <h2>Объектов пока нет</h2>
+  <p class="muted">Добавьте первый объект и шаблон чек-листа — после первой проверки здесь появится сводка.</p>
+</div>
+{% endblock %}

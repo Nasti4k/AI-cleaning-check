@@ -1,5 +1,4 @@
 from typing import Annotated
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
@@ -10,6 +9,7 @@ from app.config import get_settings
 from app.db import get_db
 from app.models import Lead
 from app.schemas import LeadIn
+from app.security import is_origin_allowed
 from app.templating import templates
 
 router = APIRouter()
@@ -55,23 +55,6 @@ def _render_landing(
     )
 
 
-def _origin_allowed(request: Request) -> bool:
-    """Публичная форма без CSRF-токена: отбиваем чужие Origin/Referer, если они есть."""
-    source = request.headers.get("origin") or request.headers.get("referer") or ""
-    if not source:
-        return True
-    try:
-        source_host = (urlsplit(source).hostname or "").lower()
-    except ValueError:
-        return False
-    allowed = {
-        (urlsplit(get_settings().app_url).hostname or "").lower(),
-        (request.url.hostname or "").lower(),
-    }
-    allowed.discard("")
-    return source_host in allowed
-
-
 @router.get("/", response_class=HTMLResponse)
 def landing(request: Request) -> HTMLResponse:
     return _render_landing(request)
@@ -110,7 +93,7 @@ def submit_lead(
         "utm_term": utm_term[:500],
     }
 
-    if not _origin_allowed(request):
+    if not is_origin_allowed(request):
         return _render_landing(
             request,
             form=raw,
