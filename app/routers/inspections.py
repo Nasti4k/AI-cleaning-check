@@ -573,11 +573,7 @@ def inspection_submit(
             journal_employee = str(item.ai_data.get("employee") or "")
         if journal_employee:
             matched = next(
-                (
-                    worker
-                    for worker in workers
-                    if employee_matches(journal_employee, worker.name)
-                ),
+                (worker for worker in workers if employee_matches(journal_employee, worker.name)),
                 None,
             )
             if matched is not None:
@@ -634,9 +630,7 @@ def inspection_delete(
 ):
     require_csrf(request, csrf_token)
     inspection = _get_inspection(db, user, inspection_id)
-    task_ids = list(
-        db.scalars(select(Task.id).where(Task.inspection_id == inspection.id)).all()
-    )
+    task_ids = list(db.scalars(select(Task.id).where(Task.inspection_id == inspection.id)).all())
     item_ids = list(
         db.scalars(
             select(InspectionItem.id).where(InspectionItem.inspection_id == inspection.id)
@@ -648,9 +642,7 @@ def inspection_delete(
     if task_ids:
         conditions.append(Photo.task_id.in_(task_ids))
     photos = db.scalars(select(Photo).where(or_(*conditions))).all() if conditions else []
-    storage_keys = [
-        key for photo in photos for key in (photo.storage_key, photo.thumb_key) if key
-    ]
+    storage_keys = [key for photo in photos for key in (photo.storage_key, photo.thumb_key) if key]
     for photo in photos:
         db.delete(photo)
     db.flush()

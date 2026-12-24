@@ -124,9 +124,7 @@ def point_delete(
         select(func.count()).select_from(Inspection).where(Inspection.point_id == point.id)
     )
     if used:
-        message = quote(
-            "По объекту уже есть проверки — сначала удалите их в разделе «Проверки»."
-        )
+        message = quote("По объекту уже есть проверки — сначала удалите их в разделе «Проверки».")
         return RedirectResponse(url=f"/app/points?error={message}", status_code=303)
     db.delete(point)
     db.commit()

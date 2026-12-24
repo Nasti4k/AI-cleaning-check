@@ -144,9 +144,9 @@ def _apply_rows(db: Session, template: Template, rows: list[dict]) -> None:
 @router.get("", response_class=HTMLResponse)
 def templates_list(request: Request, user: OpsUser, db: Db):
     templates = db.scalars(
-        select(Template).where(Template.workspace_id == user.workspace_id).order_by(
-            Template.created_at.desc()
-        )
+        select(Template)
+        .where(Template.workspace_id == user.workspace_id)
+        .order_by(Template.created_at.desc())
     ).all()
     counts = {template.id: len(template.items) for template in templates}
     used_rows = db.execute(
@@ -420,9 +420,7 @@ async def template_delete(
         select(func.count()).select_from(Inspection).where(Inspection.template_id == template.id)
     )
     if used:
-        message = quote(
-            "По шаблону уже есть проверки — сначала удалите их в разделе «Проверки»."
-        )
+        message = quote("По шаблону уже есть проверки — сначала удалите их в разделе «Проверки».")
         return RedirectResponse(url=f"/app/templates?error={message}", status_code=303)
     db.delete(template)
     db.commit()

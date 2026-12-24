@@ -35,9 +35,7 @@ def test_partial_score_and_half_up_rounding():
 
 
 def test_journal_card_is_excluded_from_score_but_can_fail_inspection():
-    optional = calculate_score(
-        [_item(90, True), _item(10, None, ai_check="journal")]
-    )
+    optional = calculate_score([_item(90, True), _item(10, None, ai_check="journal")])
     assert optional.max_points == 90
     assert optional.earned_points == 90
     assert optional.score_percent == 100

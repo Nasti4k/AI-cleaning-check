@@ -33,5 +33,5 @@ https://bba48627tj6ujldog82l.containers.yandexcloud.net/
 
 ```bash
 uv run ruff check .
-uv run pytest          # интеграционные тесты с БД включаются при заданном TEST_DATABASE_URL
+uv run pytest          # тесты ключевой логики: подсчёт балла и статусы задач
 ```

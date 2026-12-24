@@ -1,3 +1,10 @@
+"""SQLAlchemy-модели Аудит-Lite.
+
+Схема соответствует Alembic-миграциям. Поля ``critical`` / ``critical_failed``
+и значение ``AiCheck.EXPIRY`` оставлены для совместимости с БД: в интерфейсе,
+отчёте и скоринге они не используются.
+"""
+
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -54,7 +61,12 @@ def _today_msk() -> date:
     return datetime.now(timezone(timedelta(hours=3))).date()
 
 
+# Компания и доступ
+
+
 class Workspace(Base):
+    """Клининговая компания: все данные пользователей изолированы по workspace."""
+
     __tablename__ = "workspaces"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -66,12 +78,7 @@ class Workspace(Base):
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (
-        CheckConstraint(
-            "role IN ('owner', 'worker')",
-            name="role",
-        ),
-    )
+    __table_args__ = (CheckConstraint("role IN ('owner', 'worker')", name="role"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     workspace_id: Mapped[uuid.UUID] = mapped_column(
@@ -101,7 +108,12 @@ class UserSession(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+# Объекты и шаблоны чек-листов
+
+
 class Point(Base):
+    """Объект уборки: БЦ, офис, ТЦ."""
+
     __tablename__ = "points"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -116,9 +128,7 @@ class Point(Base):
 
 class Template(Base):
     __tablename__ = "templates"
-    __table_args__ = (
-        CheckConstraint("status IN ('draft', 'published')", name="status"),
-    )
+    __table_args__ = (CheckConstraint("status IN ('draft', 'published')", name="status"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     workspace_id: Mapped[uuid.UUID] = mapped_column(
@@ -169,11 +179,17 @@ class TemplateItem(Base):
         Boolean, nullable=False, default=False, server_default=sql_text("false")
     )
     ai_check: Mapped[str] = mapped_column(
-        String(20), nullable=False, default=enums.AiCheck.NONE, server_default=sql_text("'none'")
+        String(20),
+        nullable=False,
+        default=enums.AiCheck.NONE,
+        server_default=sql_text("'none'"),
     )
     order_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     template: Mapped["Template"] = relationship(back_populates="items")
+
+
+# Проверки, фото и задачи
 
 
 class Inspection(Base):
@@ -223,10 +239,7 @@ class Inspection(Base):
         server_default=sql_text("CURRENT_DATE"),
     )
     period_days: Mapped[int] = mapped_column(
-        Integer,
-        nullable=False,
-        default=7,
-        server_default=sql_text("7"),
+        Integer, nullable=False, default=7, server_default=sql_text("7")
     )
     started_at: Mapped[datetime] = _created_at()
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -263,7 +276,10 @@ class InspectionItem(Base):
         Boolean, nullable=False, default=False, server_default=sql_text("false")
     )
     ai_check: Mapped[str] = mapped_column(
-        String(20), nullable=False, default=enums.AiCheck.NONE, server_default=sql_text("'none'")
+        String(20),
+        nullable=False,
+        default=enums.AiCheck.NONE,
+        server_default=sql_text("'none'"),
     )
     answer_bool: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -279,9 +295,7 @@ class InspectionItem(Base):
 
 class Photo(Base):
     __tablename__ = "photos"
-    __table_args__ = (
-        CheckConstraint("kind IN ('evidence', 'after')", name="kind"),
-    )
+    __table_args__ = (CheckConstraint("kind IN ('evidence', 'after')", name="kind"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     workspace_id: Mapped[uuid.UUID] = mapped_column(
@@ -353,7 +367,12 @@ class Task(Base):
     )
 
 
+# Аналитика, заявки и журнал AI
+
+
 class Event(Base):
+    """События воронки: регистрация → шаблон → проверка → задача."""
+
     __tablename__ = "events"
     __table_args__ = (
         Index("ix_events_workspace_name_created", "workspace_id", "name", "created_at"),
@@ -408,7 +427,7 @@ class AiRun(Base):
         ForeignKey("workspaces.id", ondelete="SET NULL"), nullable=True, index=True
     )
     kind: Mapped[str] = mapped_column(String(20), nullable=False)
-    provider: Mapped[str] = mapped_column(String(50), nullable=False, default="openrouter")
+    provider: Mapped[str] = mapped_column(String(50), nullable=False, default="yandex")
     model: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     tokens_in: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

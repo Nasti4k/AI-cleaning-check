@@ -141,9 +141,7 @@ def _zone_matches(item_zone: str, item_text: str, record_zone: str) -> bool:
         zone_norm = _normalize_text(item_zone)
         record_norm = _normalize_text(record_zone)
         return bool(
-            zone_norm
-            and record_norm
-            and (zone_norm in record_norm or record_norm in zone_norm)
+            zone_norm and record_norm and (zone_norm in record_norm or record_norm in zone_norm)
         )
     return bool(_tokens(item_text) & record_tokens)
 
@@ -177,11 +175,7 @@ def plan_journal_fill(
     """
     evaluation = evaluate_journal(records, inspection_date, days=days)
     expected = evaluation["expected_dates"]
-    period_records = [
-        record
-        for record in evaluation["records"]
-        if record["date"] in expected
-    ]
+    period_records = [record for record in evaluation["records"] if record["date"] in expected]
     found_dates = sorted({record["date"] for record in period_records if record["date"]})
     plans: list[dict] = []
     for item in items:
@@ -231,11 +225,7 @@ def plan_journal_fill(
         )
 
     journal_dates = sorted(
-        {
-            record["date"]
-            for record in evaluation["records"]
-            if _is_iso_date(record["date"])
-        }
+        {record["date"] for record in evaluation["records"] if _is_iso_date(record["date"])}
     )
     evaluation.update(
         {

@@ -48,25 +48,29 @@ DEMO_POINTS = (
 # (zone, text, points, required_photo, ai_check) — обычные пункты в сумме 100.
 DEMO_TEMPLATE_ITEMS = (
     ("Журнал", "Журнал уборки", 1, False, AiCheck.JOURNAL),
-    ("Входная группа", "Коврики и напольное покрытие чистые, без грязи и песка",
-     10, False, AiCheck.NONE),
-    ("Входная группа", "Стеклянные двери и ручки без отпечатков и разводов",
-     8, False, AiCheck.NONE),
+    (
+        "Входная группа",
+        "Коврики и напольное покрытие чистые, без грязи и песка",
+        10,
+        False,
+        AiCheck.NONE,
+    ),
+    (
+        "Входная группа",
+        "Стеклянные двери и ручки без отпечатков и разводов",
+        8,
+        False,
+        AiCheck.NONE,
+    ),
     ("Лестницы", "Ступени и площадки вымыты, без мусора", 10, False, AiCheck.NONE),
     ("Лестницы", "Перила и поручни чистые, без пыли", 10, False, AiCheck.NONE),
-    ("Санузлы", "Унитазы и раковины чистые, без налёта и запаха",
-     10, False, AiCheck.NONE),
+    ("Санузлы", "Унитазы и раковины чистые, без налёта и запаха", 10, False, AiCheck.NONE),
     ("Санузлы", "Зеркала и смесители без разводов", 10, False, AiCheck.NONE),
-    ("Санузлы", "Расходники (мыло, бумага, полотенца) восполнены",
-     8, False, AiCheck.NONE),
-    ("Кухня", "Столешницы и раковины чистые, без крошек и жира",
-     10, False, AiCheck.NONE),
-    ("Кухня", "Бытовая техника (микроволновка, холодильник) чистая",
-     12, False, AiCheck.NONE),
-    ("Кабинеты и коридоры", "Полы вымыты, плинтусы и углы без пыли",
-     8, False, AiCheck.NONE),
-    ("Кабинеты и коридоры", "Мусорные корзины пусты, пакеты заменены",
-     4, False, AiCheck.NONE),
+    ("Санузлы", "Расходники (мыло, бумага, полотенца) восполнены", 8, False, AiCheck.NONE),
+    ("Кухня", "Столешницы и раковины чистые, без крошек и жира", 10, False, AiCheck.NONE),
+    ("Кухня", "Бытовая техника (микроволновка, холодильник) чистая", 12, False, AiCheck.NONE),
+    ("Кабинеты и коридоры", "Полы вымыты, плинтусы и углы без пыли", 8, False, AiCheck.NONE),
+    ("Кабинеты и коридоры", "Мусорные корзины пусты, пакеты заменены", 4, False, AiCheck.NONE),
 )
 
 DEMO_DRAFT_ITEMS = (
@@ -124,9 +128,7 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
         )
         db.add(template)
         db.flush()
-        for index, (zone, text, points_count, photo, ai_check) in enumerate(
-            DEMO_TEMPLATE_ITEMS
-        ):
+        for index, (zone, text, points_count, photo, ai_check) in enumerate(DEMO_TEMPLATE_ITEMS):
             db.add(
                 TemplateItem(
                     template_id=template.id,
@@ -158,9 +160,7 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
         )
         db.add(draft)
         db.flush()
-        for index, (zone, text, points_count, photo, ai_check) in enumerate(
-            DEMO_DRAFT_ITEMS
-        ):
+        for index, (zone, text, points_count, photo, ai_check) in enumerate(DEMO_DRAFT_ITEMS):
             db.add(
                 TemplateItem(
                     template_id=draft.id,
@@ -209,10 +209,7 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
                 passed = None
                 comment = None
             else:
-                failed = (
-                    "Бытовая техника" in item.text
-                    or "Расходники" in item.text
-                )
+                failed = "Бытовая техника" in item.text or "Расходники" in item.text
                 answer_bool = not failed
                 passed = not failed
                 comment = (
@@ -277,9 +274,7 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
             db.add(task)
             db.flush()
             if is_closed_demo:
-                evidence_saved = save_image(
-                    _demo_image("#dbe7ee", "#8aa4b5"), workspace.id
-                )
+                evidence_saved = save_image(_demo_image("#dbe7ee", "#8aa4b5"), workspace.id)
                 evidence = Photo(
                     workspace_id=workspace.id,
                     inspection_item_id=failed_item.id,
@@ -294,9 +289,7 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
                 db.add(evidence)
                 db.flush()
                 task.before_photo_id = evidence.id
-                after_saved = save_image(
-                    _demo_image("#e4f2e8", "#4f9a6a"), workspace.id
-                )
+                after_saved = save_image(_demo_image("#e4f2e8", "#4f9a6a"), workspace.id)
                 after = Photo(
                     workspace_id=workspace.id,
                     task_id=task.id,
@@ -364,9 +357,9 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
 def seed_demo(db: Session) -> bool:
     """Создаёт демо-данные, если их ещё нет. True — если что-то добавил."""
     workspace = db.scalar(
-        select(Workspace).join(User, User.workspace_id == Workspace.id).where(
-            User.email == DEMO_USERS[0][0]
-        )
+        select(Workspace)
+        .join(User, User.workspace_id == Workspace.id)
+        .where(User.email == DEMO_USERS[0][0])
     )
     created = False
     if workspace is None:

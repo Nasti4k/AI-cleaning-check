@@ -169,9 +169,7 @@ def _public_inspection(db: Session, token: str) -> Inspection:
     return inspection
 
 
-def _photo_belongs_to_inspection(
-    db: Session, inspection: Inspection, photo: Photo
-) -> bool:
+def _photo_belongs_to_inspection(db: Session, inspection: Inspection, photo: Photo) -> bool:
     if photo.workspace_id != inspection.workspace_id:
         return False
     if photo.inspection_item_id is not None:
@@ -196,9 +194,7 @@ def public_report(token: str, request: Request, db: Annotated[Session, Depends(g
     item_ids = [item.id for item in items]
     photos: dict[uuid.UUID, Photo] = {}
     if item_ids:
-        for photo in db.scalars(
-            select(Photo).where(Photo.inspection_item_id.in_(item_ids))
-        ).all():
+        for photo in db.scalars(select(Photo).where(Photo.inspection_item_id.in_(item_ids))).all():
             photos[photo.inspection_item_id] = photo
 
     tasks = list(
@@ -227,11 +223,7 @@ def public_report(token: str, request: Request, db: Annotated[Session, Depends(g
         "tasks": tasks,
         "task_photos": task_photos,
         "assignee_names": assignee_names,
-        "overdue": {
-            task.id
-            for task in tasks
-            if is_overdue(task.due_at, task.status, now)
-        },
+        "overdue": {task.id for task in tasks if is_overdue(task.due_at, task.status, now)},
         "report_url": f"/r/{inspection.public_token}",
     }
 

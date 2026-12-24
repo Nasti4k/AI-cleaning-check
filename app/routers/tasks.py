@@ -106,9 +106,7 @@ def task_start(
 ):
     require_csrf(request, csrf_token)
     task = _load_task(db, user, task_id)
-    if not can(
-        user, "tasks.work", workspace_id=user.workspace_id, assignee_id=task.assignee_id
-    ):
+    if not can(user, "tasks.work", workspace_id=user.workspace_id, assignee_id=task.assignee_id):
         raise HTTPException(status_code=404, detail="Задача не найдена")
     if task.status == TaskStatus.IN_PROGRESS:
         return RedirectResponse(url=f"/app/tasks/{task.id}", status_code=303)
@@ -133,9 +131,7 @@ async def task_close(
 ):
     require_csrf(request, csrf_token)
     task = _load_task(db, user, task_id)
-    if not can(
-        user, "tasks.work", workspace_id=user.workspace_id, assignee_id=task.assignee_id
-    ):
+    if not can(user, "tasks.work", workspace_id=user.workspace_id, assignee_id=task.assignee_id):
         raise HTTPException(status_code=404, detail="Задача не найдена")
     has_file = bool(photo is not None and photo.filename)
     if not can_transition(task.status, TaskStatus.CLOSED, has_after_photo=has_file):
@@ -198,9 +194,7 @@ def task_delete(
         raise HTTPException(status_code=403, detail="Недостаточно прав")
     task = _load_task(db, user, task_id)
     photos = db.scalars(select(Photo).where(Photo.task_id == task.id)).all()
-    storage_keys = [
-        key for photo in photos for key in (photo.storage_key, photo.thumb_key) if key
-    ]
+    storage_keys = [key for photo in photos for key in (photo.storage_key, photo.thumb_key) if key]
     for photo in photos:
         db.delete(photo)
     db.flush()
