@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Отчёт по проверке: {{ point.name if point else 'объект' }} — Аудит-Lite Клининг{% endblock %}
+{% block meta_description %}Отчёт по проверке уборки: балл {{ inspection.score_percent }}%, статус, пункты с фото и задачи.{% endblock %}
+{% block og_url %}{{ settings.app_url }}/r/{{ inspection.public_token }}{% endblock %}
+{% block head_extra %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block body_class %}report-body{% endblock %}
+{% block main_class %}page page--narrow report{% endblock %}
+{% block nav %}{% endblock %}
+
+{% block content %}
+<header class="report-head">
+  <p class="eyebrow">Публичный отчёт</p>
+  <h1>{{ point.name if point else 'Проверка' }}</h1>
+  <div class="report-meta">
+    {% if point and point.address %}<p class="muted">{{ point.address }}</p>{% endif %}
+    {% if point and point.client_name %}<p class="muted">Заказчик: {{ point.client_name }}</p>{% endif %}
+    {% if template %}<p class="muted">{{ template.title }}</p>{% endif %}
+    <p class="muted">Дата проверки: {{ inspection.completed_at | msk }}</p>
+    <p class="muted">Проверяющий: {{ inspector.name if inspector else '—' }}</p>
+  </div>
+  <div class="report-actions no-print">
+    <button class="btn" type="button" onclick="window.print()">Скачать PDF</button>
+  </div>
+</header>
+
+<div class="card report-summary">
+  <div class="result-score">
+    <span class="score__value {{ 'score--ok' if inspection.passed else 'score--bad' }}">{{ inspection.score_percent }}%</span>
+    <div>
+      <p class="result-status">{{ 'Проверка пройдена' if inspection.passed else 'Проверка не пройдена' }}</p>
+      <p class="muted">Баллов: {{ inspection.earned_points }} из {{ inspection.max_points }}</p>
+      {% if inspection.critical_failed %}<p class="muted">Есть провал критичного пункта</p>{% endif %}
+    </div>
+  </div>
+</div>
+
+{% if critical_items %}
+<h2 class="section-title">Критичные пункты</h2>
+<ul class="card-list">
+  {% for item in critical_items %}
+  <li class="card result-item">
+    <div class="inspection-item__head">
+      <span class="tag">{{ item.zone or 'Пункт' }}</span>
+      <span class="tag {{ 'tag--done' if item.passed else 'tag--critical' }}">{{ 'Пройден' if item.passed else 'Не пройден' }}</span>
+      <span class="muted">{{ item.points }} б.</span>
+    </div>
+    <p class="inspection-item__text">{{ item.text }}</p>
+    {% if item.comment %}<p class="muted">{{ item.comment }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<h2 class="section-title">Все пункты проверки</h2>
+<ul class="card-list">
+  {% for item in items %}
+  {% set photo = photos.get(item.id) %}
+  <li class="card result-item">
+    <div class="inspection-item__head">
+      <span class="tag">{{ item.zone or 'Пункт' }}</span>
+      {% if item.critical %}<span class="tag tag--critical">Критичный</span>{% endif %}
+      <span class="{{ 'ok' if item.passed else 'no' }}">{{ 'Да' if item.passed else 'Нет' }}</span>
+      <span class="muted">{{ item.points }} б.</span>
+    </div>
+    <p class="inspection-item__text">{{ item.text }}</p>
+    {% if item.comment %}<p class="muted">{{ item.comment }}</p>{% endif %}
+    {% if photo %}
+    <img class="photo-preview" src="{{ report_url }}/photos/{{ photo.id }}" alt="Фото к пункту: {{ item.text }}" loading="lazy">
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+
+{% if tasks %}
+<h2 class="section-title">Задачи по нарушениям</h2>
+<ul class="card-list">
+  {% for task in tasks %}
+  {% set after_photo = task_photos.get(task.after_photo_id) %}
+  <li class="card result-item">
+    <div class="inspection-item__head">
+      <span class="tag {{ 'tag--done' if task.status == 'closed' else ('tag--critical' if task.id in overdue else '') }}">{{ task_status_label(task.status) }}</span>
+      {% if task.id in overdue %}<span class="tag tag--critical">Просрочено</span>{% endif %}
+      <span class="muted">до {{ task.due_at | msk }}</span>
+    </div>
+    <p class="inspection-item__text">{{ task.title }}</p>
+    <p class="muted">Ответственный: {{ assignee_names.get(task.assignee_id, '—') }}</p>
+    {% if after_photo %}
+    <img class="photo-preview" src="{{ report_url }}/photos/{{ after_photo.id }}" alt="Фото после устранения: {{ task.title }}" loading="lazy">
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="card empty-state muted">Нарушений нет, задачи не создавались.</p>
+{% endif %}
+{% endblock %}

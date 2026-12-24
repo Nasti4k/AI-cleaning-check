@@ -2079,3 +2079,84 @@ textarea[aria-invalid="true"] {
     flex-basis: 380px;
   }
 }
+
+/* Публичный отчёт */
+
+.report {
+  max-width: 780px;
+}
+
+.report-head {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.report-head h1 {
+  margin: 0;
+  font-size: clamp(1.9rem, 5vw, 2.5rem);
+}
+
+.report-meta p {
+  margin: 2px 0;
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.report-summary {
+  display: grid;
+  gap: 12px;
+  padding: 20px 18px;
+}
+
+.report .result-item .photo-preview {
+  margin-top: 4px;
+}
+
+@media print {
+  body {
+    background: #fff;
+    color: #000;
+    font-size: 12pt;
+  }
+
+  .topbar,
+  .no-print {
+    display: none !important;
+  }
+
+  .page {
+    max-width: none;
+    padding: 0;
+  }
+
+  .card {
+    border-color: #bbb;
+    break-inside: avoid;
+  }
+
+  .result-item {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .photo-preview {
+    max-width: 100%;
+    max-height: 70mm;
+    object-fit: contain;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .section-title {
+    margin-top: 16px;
+  }
+}

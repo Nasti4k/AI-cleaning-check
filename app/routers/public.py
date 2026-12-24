@@ -1,16 +1,23 @@
+import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
-from app.models import Lead
+from app.enums import InspectionStatus
+from app.models import Inspection, InspectionItem, Lead, Photo, Point, Task, Template, User
 from app.schemas import LeadIn
 from app.security import is_origin_allowed
-from app.templating import templates
+from app.services.events import track_event
+from app.services.storage import StorageError, get_file
+from app.services.task_state import is_overdue
+from app.templating import render, templates
 
 router = APIRouter()
 
@@ -153,3 +160,111 @@ def privacy(request: Request) -> HTMLResponse:
 @router.get("/robots.txt", response_class=PlainTextResponse)
 def robots() -> str:
     return "User-agent: *\nDisallow: /app/\nDisallow: /r/\n"
+
+
+def _public_inspection(db: Session, token: str) -> Inspection:
+    inspection = db.scalar(select(Inspection).where(Inspection.public_token == token))
+    if inspection is None or inspection.status != InspectionStatus.SUBMITTED:
+        raise HTTPException(status_code=404, detail="Отчёт не найден")
+    return inspection
+
+
+def _photo_belongs_to_inspection(
+    db: Session, inspection: Inspection, photo: Photo
+) -> bool:
+    if photo.workspace_id != inspection.workspace_id:
+        return False
+    if photo.inspection_item_id is not None:
+        item = db.get(InspectionItem, photo.inspection_item_id)
+        if item is not None and item.inspection_id == inspection.id:
+            return True
+    if photo.task_id is not None:
+        task = db.get(Task, photo.task_id)
+        if task is not None and task.inspection_id == inspection.id:
+            return True
+    return False
+
+
+@router.get("/r/{token}", response_class=HTMLResponse)
+def public_report(token: str, request: Request, db: Annotated[Session, Depends(get_db)]):
+    inspection = _public_inspection(db, token)
+    point = db.get(Point, inspection.point_id)
+    template = db.get(Template, inspection.template_id)
+    inspector = db.get(User, inspection.inspector_id)
+
+    items = list(inspection.items)
+    item_ids = [item.id for item in items]
+    photos: dict[uuid.UUID, Photo] = {}
+    if item_ids:
+        for photo in db.scalars(
+            select(Photo).where(Photo.inspection_item_id.in_(item_ids))
+        ).all():
+            photos[photo.inspection_item_id] = photo
+
+    tasks = list(
+        db.scalars(
+            select(Task).where(Task.inspection_id == inspection.id).order_by(Task.created_at)
+        ).all()
+    )
+    after_ids = [task.after_photo_id for task in tasks if task.after_photo_id is not None]
+    task_photos: dict[uuid.UUID, Photo] = {}
+    if after_ids:
+        for photo in db.scalars(select(Photo).where(Photo.id.in_(after_ids))).all():
+            task_photos[photo.id] = photo
+    assignee_ids = {task.assignee_id for task in tasks}
+    assignee_names = {
+        user.id: user.name
+        for user in db.scalars(select(User).where(User.id.in_(assignee_ids))).all()
+    }
+    now = datetime.now(UTC)
+    context = {
+        "inspection": inspection,
+        "point": point,
+        "template": template,
+        "inspector": inspector,
+        "items": items,
+        "photos": photos,
+        "critical_items": [item for item in items if item.critical],
+        "tasks": tasks,
+        "task_photos": task_photos,
+        "assignee_names": assignee_names,
+        "overdue": {
+            task.id
+            for task in tasks
+            if is_overdue(task.due_at, task.status, now)
+        },
+        "report_url": f"/r/{inspection.public_token}",
+    }
+
+    track_event(
+        db,
+        "report_viewed",
+        workspace_id=inspection.workspace_id,
+        meta={"inspection_id": str(inspection.id)},
+    )
+    db.commit()
+
+    response = render(request, "report.html", context)
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
+
+@router.get("/r/{token}/photos/{photo_id}")
+def public_report_photo(
+    token: str,
+    photo_id: uuid.UUID,
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
+    inspection = _public_inspection(db, token)
+    photo = db.get(Photo, photo_id)
+    if photo is None or not _photo_belongs_to_inspection(db, inspection, photo):
+        raise HTTPException(status_code=404, detail="Фото не найдено")
+    try:
+        content = get_file(photo.storage_key)
+    except StorageError as exc:
+        raise HTTPException(status_code=404, detail="Фото не найдено") from exc
+    return Response(
+        content=content,
+        media_type=photo.mime or "image/jpeg",
+        headers={"Cache-Control": "private, max-age=300"},
+    )

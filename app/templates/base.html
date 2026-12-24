@@ -10,7 +10,7 @@
   <meta property="og:site_name" content="Аудит-Lite Клининг">
   <meta property="og:title" content="{{ self.title() }}">
   <meta property="og:description" content="{{ self.meta_description() }}">
-  <meta property="og:url" content="{{ settings.app_url }}/">
+  <meta property="og:url" content="{% block og_url %}{{ settings.app_url }}/{% endblock %}">
   <meta property="og:image" content="{{ settings.app_url }}/static/og.png">
   <meta name="theme-color" content="#fffdf8">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
