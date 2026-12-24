@@ -169,6 +169,137 @@ def test_point_and_template_can_be_deleted_after_inspection(
     assert db_session.get(Template, template_id) is None
 
 
+def test_owner_deletes_task_and_after_photo(client: TestClient, db_session):
+    assert seed_demo(db_session) is True
+    _login_owner(client, db_session)
+    task = db_session.scalar(
+        select(Task).where(Task.status == "closed", Task.after_photo_id.is_not(None))
+    )
+    assert task is not None
+    task_id = task.id
+    before_photo_id = task.before_photo_id
+    after_photo_id = task.after_photo_id
+    assert before_photo_id is not None and after_photo_id is not None
+
+    tasks_page = client.get("/app/tasks")
+    assert tasks_page.status_code == 200
+    assert f'action="/app/tasks/{task_id}/delete"' in tasks_page.text
+    detail = client.get(f"/app/tasks/{task_id}")
+    assert f'action="/app/tasks/{task_id}/delete"' in detail.text
+
+    response = client.post(
+        f"/app/tasks/{task_id}/delete",
+        data={"csrf_token": _csrf(tasks_page.text)},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "/app/tasks"
+    db_session.expire_all()
+    assert db_session.get(Task, task_id) is None
+    assert db_session.get(Photo, after_photo_id) is None
+    assert db_session.get(Photo, before_photo_id) is not None
+
+
+def test_worker_cannot_delete_task(client: TestClient, db_session):
+    assert seed_demo(db_session) is True
+    task = db_session.scalar(select(Task))
+    assert client.post(
+        "/login",
+        data={"email": "worker@demo.local", "password": "demo12345"},
+        follow_redirects=False,
+    ).status_code == 303
+    tasks_page = client.get("/app/tasks")
+    assert f'action="/app/tasks/{task.id}/delete"' not in tasks_page.text
+    response = client.post(
+        f"/app/tasks/{task.id}/delete",
+        data={"csrf_token": _csrf(tasks_page.text)},
+        follow_redirects=False,
+    )
+    assert response.status_code == 403
+    db_session.expire_all()
+    assert db_session.get(Task, task.id) is not None
+
+
+def test_owner_adds_and_deletes_team_member(client: TestClient, db_session):
+    assert seed_demo(db_session) is True
+    owner = _login_owner(client, db_session)
+    team_page = client.get("/app/team")
+    assert team_page.status_code == 200
+    added = client.post(
+        "/app/team",
+        data={
+            "csrf_token": _csrf(team_page.text),
+            "name": "Новый сотрудник",
+            "email": "new-worker@example.com",
+            "password": "secret123",
+        },
+        follow_redirects=False,
+    )
+    assert added.status_code == 303
+    db_session.expire_all()
+    member = db_session.scalar(select(User).where(User.email == "new-worker@example.com"))
+    assert member is not None
+    member_id = member.id
+
+    team_page = client.get("/app/team")
+    assert f'action="/app/team/{member_id}/delete"' in team_page.text
+    deleted = client.post(
+        f"/app/team/{member_id}/delete",
+        data={"csrf_token": _csrf(team_page.text)},
+        follow_redirects=False,
+    )
+    assert deleted.status_code == 303
+    assert deleted.headers["location"] == "/app/team"
+    db_session.expire_all()
+    assert db_session.get(User, member_id) is None
+
+    blocked = client.post(
+        f"/app/team/{owner.id}/delete",
+        data={"csrf_token": _csrf(client.get("/app/team").text)},
+        follow_redirects=False,
+    )
+    assert blocked.status_code == 400
+    db_session.expire_all()
+    assert db_session.get(User, owner.id) is not None
+
+
+def test_member_with_history_cannot_be_deleted(client: TestClient, db_session):
+    assert seed_demo(db_session) is True
+    _login_owner(client, db_session)
+    worker = db_session.scalar(select(User).where(User.email == "worker@demo.local"))
+    team_page = client.get("/app/team")
+    response = client.post(
+        f"/app/team/{worker.id}/delete",
+        data={"csrf_token": _csrf(team_page.text)},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert "error=" in response.headers["location"]
+    page = client.get(response.headers["location"])
+    assert "есть проверки или задачи" in page.text
+    db_session.expire_all()
+    assert db_session.get(User, worker.id) is not None
+
+
+def test_worker_cannot_delete_team_member(client: TestClient, db_session):
+    assert seed_demo(db_session) is True
+    owner = db_session.scalar(select(User).where(User.email == "owner@demo.local"))
+    assert client.post(
+        "/login",
+        data={"email": "worker@demo.local", "password": "demo12345"},
+        follow_redirects=False,
+    ).status_code == 303
+    tasks_page = client.get("/app/tasks")
+    response = client.post(
+        f"/app/team/{owner.id}/delete",
+        data={"csrf_token": _csrf(tasks_page.text)},
+        follow_redirects=False,
+    )
+    assert response.status_code == 403
+    db_session.expire_all()
+    assert db_session.get(User, owner.id) is not None
+
+
 def test_worker_and_foreign_owner_cannot_delete_inspection(client: TestClient, db_session):
     assert seed_demo(db_session) is True
     inspection = db_session.scalar(

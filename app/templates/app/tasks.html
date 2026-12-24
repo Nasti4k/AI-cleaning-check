@@ -44,6 +44,12 @@
     <p class="caption">
       {{ point_names.get(task.point_id, 'Объект') }}{% if user.role != 'worker' %}, {{ assignee_names.get(task.assignee_id, '—') }}{% endif %}, срок: {{ task.due_at | msk }}{% if task.id in overdue %}, <b class="no">просрочено</b>{% endif %}
     </p>
+    {% if user.role == 'owner' %}
+    <form method="post" action="/app/tasks/{{ task.id }}/delete" class="task-card__delete" onsubmit="return confirm('Удалить задачу? Фото «после» тоже будет удалено.');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn--danger btn--sm btn--block">Удалить</button>
+    </form>
+    {% endif %}
   </li>
   {% endfor %}
 </ul>

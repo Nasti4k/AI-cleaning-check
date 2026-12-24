@@ -15,7 +15,7 @@ from app.models import Inspection, InspectionItem, Photo, Point, Task, User
 from app.permissions import can
 from app.security import require_csrf
 from app.services.events import track_event
-from app.services.storage import MAX_UPLOAD_BYTES, StorageError, save_image
+from app.services.storage import MAX_UPLOAD_BYTES, StorageError, delete_file, save_image
 from app.services.task_state import can_transition, is_overdue
 from app.templating import render
 
@@ -183,6 +183,32 @@ async def task_close(
     )
     db.commit()
     return RedirectResponse(url=f"/app/tasks/{task.id}", status_code=303)
+
+
+@router.post("/{task_id}/delete")
+def task_delete(
+    task_id: uuid.UUID,
+    request: Request,
+    user: CurrentUser,
+    db: Db,
+    csrf_token: str = Form(""),
+):
+    require_csrf(request, csrf_token)
+    if user.role != UserRole.OWNER:
+        raise HTTPException(status_code=403, detail="Недостаточно прав")
+    task = _load_task(db, user, task_id)
+    photos = db.scalars(select(Photo).where(Photo.task_id == task.id)).all()
+    storage_keys = [
+        key for photo in photos for key in (photo.storage_key, photo.thumb_key) if key
+    ]
+    for photo in photos:
+        db.delete(photo)
+    db.flush()
+    db.delete(task)
+    db.commit()
+    for key in storage_keys:
+        delete_file(key)
+    return RedirectResponse(url="/app/tasks", status_code=303)
 
 
 @router.post("/{task_id}/reopen")

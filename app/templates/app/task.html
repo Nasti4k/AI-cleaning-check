@@ -49,6 +49,13 @@
   {% endif %}
 </div>
 
+{% if user.role == 'owner' %}
+<form method="post" action="/app/tasks/{{ task.id }}/delete" class="task-action" onsubmit="return confirm('Удалить задачу? Фото «после» тоже будет удалено.');">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button class="btn btn--danger btn--sm" type="submit">Удалить задачу</button>
+</form>
+{% endif %}
+
 {% if user.role == 'worker' %}
   {% if can_work and task.status != 'closed' %}
   <div class="card form-card worker-action-card">
