@@ -64,6 +64,18 @@ def _clear_journal_ai_result(item: InspectionItem) -> None:
     item.comment = None
 
 
+def _clear_auto_filled_items(inspection: Inspection) -> None:
+    for regular in inspection.items:
+        if regular.ai_check == AiCheck.JOURNAL:
+            continue
+        if regular.ai_confirmed:
+            regular.answer_bool = None
+            regular.passed = None
+            regular.comment = None
+            regular.ai_data = None
+            regular.ai_confirmed = False
+
+
 def _apply_journal_records(
     db: Session,
     user: User,
@@ -74,23 +86,10 @@ def _apply_journal_records(
     track: bool = True,
 ) -> None:
     regular_items = [i for i in inspection.items if i.ai_check != AiCheck.JOURNAL]
-    for regular in regular_items:
-        if regular.ai_confirmed:
-            regular.answer_bool = None
-            regular.passed = None
-            regular.comment = None
-            regular.ai_data = None
-            regular.ai_confirmed = False
-    workspace_users = db.scalars(
-        select(User).where(
-            User.workspace_id == inspection.workspace_id,
-            User.is_active.is_(True),
-        )
-    ).all()
+    _clear_auto_filled_items(inspection)
     planned = plan_journal_fill(
         records,
         regular_items,
-        employee_names=[member.name for member in workspace_users],
         inspection_date=inspection.inspection_date,
         days=inspection.period_days,
     )
@@ -110,14 +109,25 @@ def _apply_journal_records(
         }
         target.ai_confirmed = True
 
+    missing = list(evaluated.get("missing_dates") or [])
+    journal_ok = len(missing) == 0
     item.ai_data = evaluated
     item.ai_confirmed = True
-    item.comment = (
-        f"Заполнено по журналу: {evaluated['filled_passed']} "
-        f"из {evaluated['filled_total']} пунктов"
-    )[:2000]
+    item.answer_bool = journal_ok
+    item.passed = journal_ok
+    if missing:
+        item.comment = (
+            "Замечание: нет записей за "
+            + ", ".join(missing)
+            + f". Заполнено по журналу: {evaluated['filled_passed']} "
+            f"из {evaluated['filled_total']} пунктов"
+        )[:2000]
+    else:
+        item.comment = (
+            f"Пропусков нет. Заполнено по журналу: {evaluated['filled_passed']} "
+            f"из {evaluated['filled_total']} пунктов"
+        )[:2000]
     if track:
-        missing = list(evaluated.get("missing_dates") or [])
         track_event(
             db,
             "ocr_applied",
@@ -145,6 +155,7 @@ def _recognize_and_apply_journal(
     item.passed = None
     item.ai_confirmed = False
     item.comment = None
+    _clear_auto_filled_items(inspection)
 
     photo = db.scalar(select(Photo).where(Photo.inspection_item_id == item.id))
     if photo is None:
@@ -438,14 +449,16 @@ async def inspection_item_update(
             _clear_journal_ai_result(item)
             journal_uploaded = True
 
+    if answer in ("yes", "no"):
+        new_answer = answer == "yes"
+        if item.ai_confirmed and item.answer_bool != new_answer:
+            item.ai_confirmed = False
+        item.answer_bool = new_answer
+        item.passed = new_answer
     if item.ai_check != AiCheck.JOURNAL:
-        if answer in ("yes", "no"):
-            new_answer = answer == "yes"
-            if item.ai_confirmed and item.answer_bool != new_answer:
-                item.ai_confirmed = False
-            item.answer_bool = new_answer
-            item.passed = new_answer
         item.comment = comment.strip()[:2000] or None
+    elif comment.strip():
+        item.comment = comment.strip()[:2000]
     if journal_uploaded:
         await run_in_threadpool(_recognize_and_apply_journal, db, user, inspection, item)
     else:
@@ -479,48 +492,6 @@ async def inspection_item_ai(
             status_code=303,
         )
     await run_in_threadpool(_recognize_and_apply_journal, db, user, inspection, item)
-    return RedirectResponse(url=back_url, status_code=303)
-
-
-@router.post("/{inspection_id}/items/{item_id}/period")
-def inspection_journal_period(
-    inspection_id: uuid.UUID,
-    item_id: uuid.UUID,
-    request: Request,
-    user: OpsUser,
-    db: Db,
-    period_days: str = Form("7"),
-    csrf_token: str = Form(""),
-):
-    require_csrf(request, csrf_token)
-    inspection = _get_inspection(db, user, inspection_id)
-    if inspection.status != InspectionStatus.DRAFT:
-        return RedirectResponse(url=f"/app/inspections/{inspection.id}/result", status_code=303)
-    item = _get_item(inspection, item_id)
-    back_url = f"/app/inspections/{inspection.id}#item-{item.id}"
-    if item.ai_check != AiCheck.JOURNAL:
-        return RedirectResponse(url=back_url, status_code=303)
-    try:
-        parsed_period = int((period_days or "").strip())
-    except ValueError:
-        parsed_period = 0
-    if not 1 <= parsed_period <= 365:
-        message = quote("Период проверки — целое число от 1 до 365 дней")
-        return RedirectResponse(
-            url=f"/app/inspections/{inspection.id}?error={message}#item-{item.id}",
-            status_code=303,
-        )
-    inspection.period_days = parsed_period
-    data = item.ai_data or {}
-    records = data.get("records")
-    if (
-        "error" not in data
-        and "missing_dates" in data
-        and isinstance(records, list)
-    ):
-        _apply_journal_records(db, user, inspection, item, records, track=False)
-    else:
-        db.commit()
     return RedirectResponse(url=back_url, status_code=303)
 
 
@@ -582,9 +553,13 @@ def inspection_submit(
             User.is_active.is_(True),
         )
     ).all()
-    for item in regular_items:
-        if item.passed:
-            continue
+    failed_items = [
+        item
+        for item in items
+        if (item.ai_check == AiCheck.JOURNAL and item.answer_bool is False)
+        or (item.ai_check != AiCheck.JOURNAL and not item.passed)
+    ]
+    for item in failed_items:
         before_photo = photos.get(item.id)
         task_assignee_id = inspection.assignee_id
         journal_employee = ""

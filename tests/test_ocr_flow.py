@@ -143,10 +143,10 @@ def test_journal_ocr_fills_checklist_submit_and_task_close(
     assert journal.ai_data["filled_total"] == len(regular_items)
     assert journal.ai_data["filled_passed"] == len(regular_items) - 2
     assert (today - timedelta(days=5)).isoformat() in journal.ai_data["journal_dates"]
-    assert journal.ai_data["suggested_period_days"] == 6
-    assert journal.answer_bool is None
-    assert journal.passed is None
+    assert journal.answer_bool is True
+    assert journal.passed is True
     assert journal.ai_confirmed is True
+    assert journal.comment.startswith("Пропусков нет.")
     assert f"из {len(regular_items)} пунктов" in journal.comment
     ocr_events = db_session.scalar(
         select(func.count()).select_from(Event).where(Event.name == "ocr_applied")
@@ -171,21 +171,11 @@ def test_journal_ocr_fills_checklist_submit_and_task_close(
     assert passed_item.ai_confirmed is True
 
     page = client.get(location)
-    assert "Заполнено по журналу:" in page.text
+    assert "Пропусков нет." in page.text
     assert f"из {len(regular_items)} пунктов" in page.text
-    assert "Период по журналу: 6 дн." in page.text
-
-    period_response = client.post(
-        f"{location}/items/{journal.id}/period",
-        data={"csrf_token": csrf, "period_days": "2"},
-        follow_redirects=False,
-    )
-    assert period_response.status_code == 303
-    db_session.expire_all()
-    inspection = db_session.get(Inspection, inspection_id)
-    journal = db_session.get(InspectionItem, journal.id)
-    assert inspection.period_days == 2
-    assert journal.ai_data["expected_dates"] == expected_dates(today, 2)
+    assert "Даты в журнале:" in page.text
+    assert 'name="period_days"' not in page.text
+    assert f"/items/{journal.id}/period" not in page.text
 
     response = client.post(
         f"{location}/submit",
@@ -384,10 +374,160 @@ def test_backdated_inspection_and_custom_period_use_inspection_date(
     assert journal.ai_data["found_dates"] == days
     assert journal.ai_data["filled_passed"] == len(regular_items)
     assert journal.ai_data["filled_total"] == len(regular_items)
+    assert journal.answer_bool is True
+    assert journal.passed is True
     for item in regular_items:
         refreshed = db_session.get(InspectionItem, item.id)
         assert refreshed.answer_bool is True
         assert refreshed.passed is True
+
+
+def test_journal_missing_dates_sets_no_and_blocks_pass_until_manual_yes(
+    client: TestClient, db_session, monkeypatch
+):
+    assert seed_demo(db_session) is True
+    owner = db_session.scalar(select(User).where(User.email == "owner@demo.local"))
+    worker = db_session.scalar(select(User).where(User.email == "worker@demo.local"))
+    template = db_session.scalar(
+        select(Template).where(Template.title == "Ежедневная уборка БЦ")
+    )
+    point = db_session.scalar(
+        select(Point).where(Point.name == "БЦ «Север», офис 401")
+    )
+    assert client.post(
+        "/login",
+        data={"email": owner.email, "password": "demo12345"},
+        follow_redirects=False,
+    ).status_code == 303
+    new_page = client.get("/app/inspections/new")
+    csrf = _csrf(new_page.text)
+    today = today_msk()
+    created = client.post(
+        "/app/inspections",
+        data={
+            "csrf_token": csrf,
+            "point_id": str(point.id),
+            "template_id": str(template.id),
+            "assignee_id": str(worker.id),
+            "inspection_date": today.isoformat(),
+            "period_days": "2",
+        },
+        follow_redirects=False,
+    )
+    assert created.status_code == 303
+    location = created.headers["location"]
+    inspection_id = uuid.UUID(location.rsplit("/", 1)[-1])
+    db_session.expire_all()
+    inspection = db_session.get(Inspection, inspection_id)
+    journal = next(item for item in inspection.items if item.ai_check == AiCheck.JOURNAL)
+    regular_items = [item for item in inspection.items if item.ai_check != AiCheck.JOURNAL]
+
+    fake_records = [
+        {
+            "date": today.isoformat(),
+            "employee": "Мария",
+            "zone": item.zone,
+            "done": True,
+        }
+        for item in regular_items
+    ]
+
+    def fake_recognize(db, *, workspace_id, image_bytes, mime="image/jpeg"):
+        assert image_bytes
+        return fake_records
+
+    monkeypatch.setattr(ai, "recognize_journal", fake_recognize)
+    page = client.get(location)
+    csrf = _csrf(page.text)
+    upload = client.post(
+        f"{location}/items/{journal.id}",
+        data={"csrf_token": csrf},
+        files={"photo": ("journal.jpg", _image_bytes(), "image/jpeg")},
+        follow_redirects=False,
+    )
+    assert upload.status_code == 303
+    db_session.expire_all()
+    journal = db_session.get(InspectionItem, journal.id)
+    absent_day = expected_dates(today, 2)[0]
+    assert journal.ai_data["missing_dates"] == [absent_day]
+    assert journal.answer_bool is False
+    assert journal.passed is False
+    assert "Замечание: нет записей за" in journal.comment
+    assert absent_day in journal.comment
+
+    page = client.get(location)
+    assert "Замечание: нет записей за" in page.text
+    assert absent_day in page.text
+    submit = client.post(
+        f"{location}/submit",
+        data={"csrf_token": _csrf(page.text)},
+        follow_redirects=False,
+    )
+    assert submit.status_code == 303
+    db_session.expire_all()
+    submitted = db_session.get(Inspection, inspection_id)
+    assert submitted.score_percent == 100
+    assert submitted.passed is False
+    journal_task = db_session.scalar(
+        select(Task).where(
+            Task.inspection_id == inspection_id,
+            Task.title.like("%Журнал уборки%"),
+        )
+    )
+    assert journal_task is not None
+    assert "нет записей" in journal_task.description
+
+    # Новую проверку с тем же журналом можно вручную подтвердить «Да»
+    second = client.post(
+        "/app/inspections",
+        data={
+            "csrf_token": _csrf(client.get("/app/inspections/new").text),
+            "point_id": str(point.id),
+            "template_id": str(template.id),
+            "assignee_id": str(worker.id),
+            "inspection_date": today.isoformat(),
+            "period_days": "2",
+        },
+        follow_redirects=False,
+    )
+    assert second.status_code == 303
+    second_location = second.headers["location"]
+    second_id = uuid.UUID(second_location.rsplit("/", 1)[-1])
+    db_session.expire_all()
+    second_inspection = db_session.get(Inspection, second_id)
+    second_journal = next(
+        item for item in second_inspection.items if item.ai_check == AiCheck.JOURNAL
+    )
+    page = client.get(second_location)
+    csrf = _csrf(page.text)
+    upload = client.post(
+        f"{second_location}/items/{second_journal.id}",
+        data={"csrf_token": csrf},
+        files={"photo": ("journal.jpg", _image_bytes(), "image/jpeg")},
+        follow_redirects=False,
+    )
+    assert upload.status_code == 303
+    manual_yes = client.post(
+        f"{second_location}/items/{second_journal.id}",
+        data={"csrf_token": csrf, "answer": "yes"},
+        follow_redirects=False,
+    )
+    assert manual_yes.status_code == 303
+    db_session.expire_all()
+    second_journal = db_session.get(InspectionItem, second_journal.id)
+    assert second_journal.answer_bool is True
+    assert second_journal.passed is True
+    page = client.get(second_location)
+    submit = client.post(
+        f"{second_location}/submit",
+        data={"csrf_token": _csrf(page.text)},
+        follow_redirects=False,
+    )
+    assert submit.status_code == 303
+    db_session.expire_all()
+    submitted = db_session.get(Inspection, second_id)
+    assert submitted.score_percent == 100
+    assert submitted.passed is True
 
 
 def test_foreign_inspection_returns_404(client: TestClient, db_session):

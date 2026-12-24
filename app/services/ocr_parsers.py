@@ -167,14 +167,13 @@ def plan_journal_fill(
     records: list[dict],
     items,
     *,
-    employee_names: list[str],
     inspection_date: date,
     days: int = 7,
 ) -> dict:
     """Сопоставляет записи журнала с пунктами чек-листа и готовит ответы.
 
-    Пункт считается выполненным, если в периоде есть запись по его зоне,
-    где отмечено выполнение и сотрудник есть в команде workspace.
+    Пункт считается выполненным, если в периоде есть запись по его зоне
+    с отметкой о выполнении; имя сотрудника сохраняется в комментарии.
     """
     evaluation = evaluate_journal(records, inspection_date, days=days)
     expected = evaluation["expected_dates"]
@@ -184,10 +183,6 @@ def plan_journal_fill(
         if record["date"] in expected
     ]
     found_dates = sorted({record["date"] for record in period_records if record["date"]})
-
-    def known_employee(name: str) -> bool:
-        return any(employee_matches(name, known) for known in employee_names if known)
-
     plans: list[dict] = []
     for item in items:
         item_id = getattr(item, "id", None)
@@ -200,11 +195,7 @@ def plan_journal_fill(
                 record["zone"],
             )
         ]
-        good = [
-            record
-            for record in zone_matches
-            if record.get("done") is True and known_employee(record["employee"])
-        ]
+        good = [record for record in zone_matches if record.get("done") is True]
         if good:
             latest = good[-1]
             comment = (
@@ -224,15 +215,6 @@ def plan_journal_fill(
             continue
         if not zone_matches:
             comment = "В журнале нет записи по зоне за выбранный период"
-        elif not any(known_employee(record["employee"]) for record in zone_matches):
-            names = sorted(
-                {record["employee"] for record in zone_matches if record["employee"]}
-            )
-            comment = (
-                "Сотрудник из журнала не найден в команде: " + ", ".join(names)[:150]
-                if names
-                else "В журнале не указан сотрудник"
-            )
         elif any(record.get("done") is False for record in zone_matches):
             comment = "В журнале отмечено «не выполнено»"
         else:
@@ -255,20 +237,10 @@ def plan_journal_fill(
             if _is_iso_date(record["date"])
         }
     )
-    eligible_dates = [
-        value for value in journal_dates if value <= inspection_date.isoformat()
-    ]
-    if eligible_dates:
-        earliest = date.fromisoformat(eligible_dates[0])
-        suggested_period = max(1, (inspection_date - earliest).days + 1)
-        suggested_period = min(365, suggested_period)
-    else:
-        suggested_period = days
     evaluation.update(
         {
             "found_dates": found_dates,
             "journal_dates": journal_dates,
-            "suggested_period_days": suggested_period,
             "filled_passed": sum(1 for plan in plans if plan["passed"]),
             "filled_total": len(plans),
         }

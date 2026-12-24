@@ -43,26 +43,12 @@
         {% if item.ai_data.get('error') %}
         <p class="inline-error">{{ item.ai_data.get('error') }}</p>
         {% elif item.ai_data.get('filled_total') is not none %}
-        <p class="inline-ok">Заполнено по журналу: {{ item.ai_data.get('filled_passed', 0) }} из {{ item.ai_data.get('filled_total', 0) }} пунктов</p>
+        <p class="{{ 'inline-warn' if item.answer_bool is false else 'inline-ok' }}">{{ item.comment }}</p>
         {% if item.ai_data.get('journal_dates') %}
         <p class="caption">Даты в журнале: {{ item.ai_data.get('journal_dates')|join(', ') }}</p>
         {% endif %}
-        {% if item.ai_data.get('missing_dates') %}
-        <p class="caption">Нет записей за: {{ item.ai_data.get('missing_dates')|join(', ') }}</p>
-        {% endif %}
-        {% if item.ai_data.get('suggested_period_days') %}
-        <p class="caption">Период по журналу: {{ item.ai_data.get('suggested_period_days') }} дн.</p>
-        {% endif %}
         {% endif %}
       {% endif %}
-      <form class="journal-period-form" method="post" action="/app/inspections/{{ inspection.id }}/items/{{ item.id }}/period">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="field">
-          <label for="journal-period-{{ item.id }}">Период проверки, дней</label>
-          <input id="journal-period-{{ item.id }}" name="period_days" type="number" inputmode="numeric" min="1" max="365" value="{{ inspection.period_days }}" required>
-        </div>
-        <button class="btn btn--secondary btn--sm" type="submit">Пересчитать чек-лист</button>
-      </form>
       {% if photo %}
       <form method="post" action="/app/inspections/{{ inspection.id }}/items/{{ item.id }}/ai">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -73,6 +59,10 @@
 
     <form class="check-form" method="post" enctype="multipart/form-data" action="/app/inspections/{{ inspection.id }}/items/{{ item.id }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="check-actions">
+        <button class="choice {{ 'choice--no' if item.answer_bool is false }}" type="submit" name="answer" value="no">Нет</button>
+        <button class="choice {{ 'choice--yes' if item.answer_bool is true }}" type="submit" name="answer" value="yes">Да</button>
+      </div>
       <div class="field">
         <label for="journal-photo-{{ item.id }}">Фото журнала</label>
         <input id="journal-photo-{{ item.id }}" name="photo" type="file" accept="image/*" capture="environment" class="file-input" data-auto-upload>

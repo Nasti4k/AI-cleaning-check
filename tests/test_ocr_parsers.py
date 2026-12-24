@@ -119,7 +119,7 @@ def test_plan_journal_fill_matches_zone_employee_done_and_period():
             "date": "2026-12-21",
             "employee": "Ольга",
             "zone": "Лестницы",
-            "done": True,
+            "done": None,
         },
         {
             "date": "2026-12-10",
@@ -131,7 +131,6 @@ def test_plan_journal_fill_matches_zone_employee_done_and_period():
     result = plan_journal_fill(
         records,
         items,
-        employee_names=["Мария"],
         inspection_date=date(2026, 12, 23),
         days=3,
     )
@@ -142,7 +141,7 @@ def test_plan_journal_fill_matches_zone_employee_done_and_period():
     assert plans["kitchen"]["passed"] is False
     assert "не выполнено" in plans["kitchen"]["comment"]
     assert plans["stairs"]["passed"] is False
-    assert "не найден в команде" in plans["stairs"]["comment"]
+    assert "нет отметки" in plans["stairs"]["comment"]
     assert plans["hall"]["passed"] is False
     assert "нет записи" in plans["hall"]["comment"]
 
@@ -157,7 +156,7 @@ def test_plan_journal_fill_matches_zone_employee_done_and_period():
     assert evaluation["filled_total"] == 4
 
 
-def test_plan_journal_fill_accepts_any_workspace_employee():
+def test_plan_journal_fill_does_not_require_assignee_name():
     item = SimpleNamespace(id="bath", zone="Санузлы", text="Сантехника чистая")
     records = [
         {
@@ -170,12 +169,12 @@ def test_plan_journal_fill_accepts_any_workspace_employee():
     result = plan_journal_fill(
         records,
         [item],
-        employee_names=["Мария", "Иван Петров"],
         inspection_date=date(2026, 12, 23),
         days=1,
     )
     assert result["items"][0]["passed"] is True
     assert result["items"][0]["employee"] == "Иван Петров"
+    assert "Иван Петров" in result["items"][0]["comment"]
 
 
 def test_expiry_status_boundaries():
