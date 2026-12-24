@@ -26,7 +26,7 @@ def test_public_report_shows_inspection_photos_and_tasks(client: TestClient, db_
     html = response.text
     assert '<meta name="robots" content="noindex, nofollow">' in html
     assert "БЦ «Север»" in html
-    assert "76%" in html
+    assert "80%" in html
     assert "Проверка не пройдена" in html
     assert "Все пункты проверки" in html
     assert 'class="report-sheet"' in html
@@ -34,9 +34,10 @@ def test_public_report_shows_inspection_photos_and_tasks(client: TestClient, db_
     assert "Критич" not in html
     assert "report-row--critical" not in html
     assert "report-photo" in html
-    assert "Журнал уборки ведётся ежедневно, пропусков нет" in html
-    assert "Не заполнен журнал за два дня" in html
+    assert "Расходники (мыло, бумага, полотенца) восполнены" in html
+    assert "Не пополнены расходники (бумага, мыло)" in html
     assert "На полке микроволновки жирные пятна" in html
+    assert "Журнал уборки" not in html
     assert "Задачи по нарушениям" in html
     assert "Мария" in html
     assert f'src="/r/{token}/photos/' in html
@@ -104,7 +105,7 @@ def test_saved_inspections_available_from_dashboard_and_history(client: TestClie
     history = client.get("/app/inspections")
     assert history.status_code == 200
     assert "БЦ «Север»" in history.text
-    assert "76%" in history.text
+    assert "80%" in history.text
     assert f'href="/app/inspections/{inspection.id}/result"' in history.text
     assert f'href="/r/{inspection.public_token}"' in history.text
     assert "Публичный отчёт" in history.text

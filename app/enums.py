@@ -3,7 +3,6 @@ from enum import StrEnum
 
 class UserRole(StrEnum):
     OWNER = "owner"
-    INSPECTOR = "inspector"
     WORKER = "worker"
 
 

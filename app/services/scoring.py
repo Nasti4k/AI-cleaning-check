@@ -24,20 +24,16 @@ def round_half_up_percent(earned: int, maximum: int) -> int:
 
 
 def calculate_score(items: Iterable) -> ScoreResult:
-    """Считает балл по пунктам с атрибутами points, passed (и ai_check)."""
-    rows = list(items)
+    """Считает балл по обычным пунктам; карточка журнала в балл не входит."""
+    rows = [
+        item
+        for item in items
+        if getattr(item, "ai_check", None) != "journal"
+    ]
     max_points = sum(int(item.points) for item in rows)
     earned_points = sum(int(item.points) for item in rows if item.passed)
-    journal_failed = any(
-        getattr(item, "ai_check", None) == "journal" and not item.passed
-        for item in rows
-    )
     score_percent = round_half_up_percent(earned_points, max_points)
-    passed = bool(
-        max_points > 0
-        and score_percent >= PASS_PERCENT
-        and not journal_failed
-    )
+    passed = bool(max_points > 0 and score_percent >= PASS_PERCENT)
     return ScoreResult(
         earned_points=earned_points,
         max_points=max_points,

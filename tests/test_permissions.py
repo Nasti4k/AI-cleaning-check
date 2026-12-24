@@ -33,11 +33,12 @@ def test_owner_can_everything_in_own_workspace():
     assert can(user, "tasks.work", workspace_id=user.workspace_id, assignee_id=uuid.uuid4())
 
 
-def test_inspector_operates_but_cannot_manage_team():
+def test_only_owner_has_operation_rights():
     user = _user("inspector")
     assert not can(user, "team.manage", workspace_id=user.workspace_id)
     for action in OPS_ACTIONS:
-        assert can(user, action, workspace_id=user.workspace_id)
+        assert not can(user, action, workspace_id=user.workspace_id)
+    assert not can(user, "tasks.view", workspace_id=user.workspace_id, assignee_id=user.id)
 
 
 def test_worker_only_own_tasks():

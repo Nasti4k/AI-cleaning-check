@@ -24,14 +24,18 @@ def test_partial_score_and_half_up_rounding():
     assert round_half_up_percent(5, 0) == 0
 
 
-def test_journal_failure_blocks_pass_even_with_high_score():
+def test_journal_card_is_excluded_from_score():
     result = calculate_score([_item(90, True), _item(10, False, ai_check="journal")])
-    assert result.score_percent == 90
-    assert result.passed is False
+    assert result.max_points == 90
+    assert result.earned_points == 90
+    assert result.score_percent == 100
+    assert result.passed is True
 
-    passed_journal = calculate_score([_item(90, True), _item(10, True, ai_check="journal")])
-    assert passed_journal.score_percent == 100
-    assert passed_journal.passed is True
+    failed_regular = calculate_score(
+        [_item(80, True), _item(20, False), _item(10, True, ai_check="journal")]
+    )
+    assert failed_regular.score_percent == 80
+    assert failed_regular.passed is False
 
 
 def test_score_boundary_85_and_empty_template():

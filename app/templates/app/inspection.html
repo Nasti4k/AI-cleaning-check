@@ -8,9 +8,9 @@
   <div>
     <p class="eyebrow">{{ point.name if point else 'Проверка' }}</p>
     <h1>Чек-лист</h1>
-    <p class="caption">Дата проверки: {{ inspection.inspection_date | date_ru }}</p>
+    <p class="caption">Дата проверки: {{ inspection.inspection_date | date_ru }}, период журнала: {{ inspection.period_days }} дн.</p>
   </div>
-  <p class="user-line">Отвечено: {{ answered_count }} из {{ items|length }}</p>
+  <p class="user-line">Отвечено: {{ answered_count }} из {{ items_total }}</p>
 </div>
 
 {% if error %}<p class="form-alert" role="alert">{{ error }}</p>{% endif %}
@@ -23,6 +23,63 @@
 <ul class="check-list" id="checklist" data-focus-item="{{ error_item_id or '' }}">
   {% for item in items %}
   {% set photo = photos.get(item.id) %}
+  {% if item.ai_check == 'journal' %}
+  <li class="check-card check-card--journal" id="item-{{ item.id }}">
+    <div class="check-card__meta">
+      <div class="check-card__where">
+        <span>{{ item.zone or 'Журнал' }}</span>
+      </div>
+      <span class="check-card__points">необязательно</span>
+    </div>
+    <p class="check-card__text">{{ item.text }}</p>
+
+    {% if photo %}
+    <img class="photo-preview" src="/app/photos/{{ photo.id }}" alt="Фото журнала">
+    {% endif %}
+
+    <div class="ai-mini">
+      <p class="caption">Загрузите фото журнала — AI проверит записи за {{ inspection.period_days }} дн. до {{ inspection.inspection_date | date_ru }} и заполнит чек-лист: пункт станет «Да», если в журнале отмечено выполнение и сотрудник совпадает с ответственным ({{ assignee.name if assignee else '—' }}). Без фото заполните пункты вручную.</p>
+      {% if item.ai_data %}
+        {% if item.ai_data.get('error') %}
+        <p class="inline-error">{{ item.ai_data.get('error') }}</p>
+        {% elif item.ai_data.get('filled_total') is not none %}
+        <p class="inline-ok">Заполнено по журналу: {{ item.ai_data.get('filled_passed', 0) }} из {{ item.ai_data.get('filled_total', 0) }} пунктов</p>
+        {% if item.ai_data.get('journal_dates') %}
+        <p class="caption">Даты в журнале: {{ item.ai_data.get('journal_dates')|join(', ') }}</p>
+        {% endif %}
+        {% if item.ai_data.get('missing_dates') %}
+        <p class="caption">Нет записей за: {{ item.ai_data.get('missing_dates')|join(', ') }}</p>
+        {% endif %}
+        {% if item.ai_data.get('suggested_period_days') %}
+        <p class="caption">Период по журналу: {{ item.ai_data.get('suggested_period_days') }} дн.</p>
+        {% endif %}
+        {% endif %}
+      {% endif %}
+      <form class="journal-period-form" method="post" action="/app/inspections/{{ inspection.id }}/items/{{ item.id }}/period">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+          <label for="journal-period-{{ item.id }}">Период проверки, дней</label>
+          <input id="journal-period-{{ item.id }}" name="period_days" type="number" inputmode="numeric" min="1" max="365" value="{{ inspection.period_days }}" required>
+        </div>
+        <button class="btn btn--secondary btn--sm" type="submit">Пересчитать чек-лист</button>
+      </form>
+      {% if photo %}
+      <form method="post" action="/app/inspections/{{ inspection.id }}/items/{{ item.id }}/ai">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn--secondary btn--sm btn--block" type="submit">{{ 'Распознать заново' if item.ai_data else 'Распознать журнал' }}</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <form class="check-form" method="post" enctype="multipart/form-data" action="/app/inspections/{{ inspection.id }}/items/{{ item.id }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="journal-photo-{{ item.id }}">Фото журнала</label>
+        <input id="journal-photo-{{ item.id }}" name="photo" type="file" accept="image/*" capture="environment" class="file-input" data-auto-upload>
+      </div>
+    </form>
+  </li>
+  {% else %}
   <li class="check-card" id="item-{{ item.id }}">
     <div class="check-card__meta">
       <div class="check-card__where">
@@ -36,36 +93,17 @@
     <img class="photo-preview" src="/app/photos/{{ photo.id }}" alt="Фото к пункту">
     {% endif %}
 
-    {% if item.ai_check == 'journal' %}
-    <div class="ai-mini">
-      {% if item.ai_data %}
-        {% if item.ai_data.get('error') %}
-        <p class="inline-error">{{ item.ai_data.get('error') }}</p>
-        {% elif item.ai_data.get('missing_dates') is not none %}
-          {% if item.ai_data.get('missing_dates') %}
-          <p class="inline-warn">Проверка по журналу не пройдена: пропущены записи {{ item.ai_data.get('missing_dates')|join(', ') }}</p>
-          {% else %}
-          <p class="inline-ok">Проверка по журналу пройдена: пропусков нет</p>
-          {% endif %}
-        {% endif %}
-      {% endif %}
-      {% if photo %}
-      <form method="post" action="/app/inspections/{{ inspection.id }}/items/{{ item.id }}/ai">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button class="btn btn--secondary btn--sm btn--block" type="submit">{{ 'Распознать заново' if item.ai_data else 'Распознать журнал' }}</button>
-      </form>
-      {% endif %}
-    </div>
-    {% endif %}
-
     <form class="check-form" method="post" enctype="multipart/form-data" action="/app/inspections/{{ inspection.id }}/items/{{ item.id }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="check-actions">
         <button class="choice {{ 'choice--no' if item.answer_bool is false }}" type="submit" name="answer" value="no">Нет</button>
         <button class="choice {{ 'choice--yes' if item.answer_bool is true }}" type="submit" name="answer" value="yes">Да</button>
       </div>
+      {% if item.ai_confirmed and item.ai_check == 'none' %}
+      <p class="caption">Ответ выставлен по журналу.</p>
+      {% endif %}
       <details class="check-more">
-        <summary>{% if item.ai_check == 'journal' %}Фото журнала{% elif item.required_photo and not photo %}Нужно фото{% else %}Фото и комментарий{% endif %}</summary>
+        <summary>{% if item.required_photo and not photo %}Нужно фото{% else %}Фото и комментарий{% endif %}</summary>
         <div class="field">
           <input name="photo" type="file" accept="image/*" capture="environment" class="file-input" aria-label="Фото" data-auto-upload>
         </div>
@@ -76,6 +114,7 @@
       </details>
     </form>
   </li>
+  {% endif %}
   {% endfor %}
 </ul>
 

@@ -29,6 +29,7 @@ def test_auth_pages_render(client: TestClient):
     login_page = client.get("/login")
     assert login_page.status_code == 200
     assert "demo12345" in login_page.text
+    assert "inspector@demo.local" not in login_page.text
 
     register_page = client.get("/register")
     assert register_page.status_code == 200
@@ -172,7 +173,7 @@ def test_seed_is_idempotent_and_worker_goes_to_own_tasks(client: TestClient, db_
     assert seed_demo(db_session) is False
 
     assert db_session.scalar(select(func.count()).select_from(Workspace)) == 1
-    assert db_session.scalar(select(func.count()).select_from(User)) == 3
+    assert db_session.scalar(select(func.count()).select_from(User)) == 2
     assert "owner@demo.local" in client.get("/login").text
 
     login = client.post(
@@ -189,6 +190,6 @@ def test_seed_is_idempotent_and_worker_goes_to_own_tasks(client: TestClient, db_
     tasks = client.get("/app/tasks")
     assert tasks.status_code == 200
     assert "Мои задачи" in tasks.text
-    assert "Журнал уборки ведётся ежедневно, пропусков нет" in tasks.text
+    assert "Расходники (мыло, бумага, полотенца) восполнены" in tasks.text
     assert "Устранить:" not in tasks.text
     assert db_session.scalar(select(func.count()).select_from(Task)) == 2

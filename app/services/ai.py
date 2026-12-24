@@ -20,8 +20,11 @@ JOURNAL_ATTEMPTS = 2  # 1 повтор при ошибке/невалидном 
 JOURNAL_PROMPT = (
     "Ты распознаёшь фото бумажного журнала уборки. Верни строго JSON без пояснений:\n"
     '{"records": [{"date": "YYYY-MM-DD", "employee": "имя или пусто", '
-    '"zone": "зона или пусто"}], "unreadable": false}\n'
+    '"zone": "зона или пусто", "done": true, "note": ""}], "unreadable": false}\n'
     "Каждая строка журнала — отдельная запись. Даты приводи к YYYY-MM-DD. "
+    "done=true, если в журнале отмечено, что работа выполнена (галочка, подпись, "
+    "статус «выполнено»); done=false, если отмечено «не выполнено» или проблема; "
+    "done=null, если по фото непонятно. В note кратко перенеси пометку, если она есть. "
     "Если на фото не журнал, текст нечитаем или записей не видно — верни "
     '{"records": [], "unreadable": true}. Не придумывай записи, которых нет на фото.'
 )
@@ -201,6 +204,22 @@ class JournalRecordOut(BaseModel):
     date: str = ""
     employee: str = ""
     zone: str = ""
+    done: bool | None = None
+    note: str = ""
+
+    @field_validator("done", mode="before")
+    @classmethod
+    def parse_done(cls, value):
+        if value is None or isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)):
+            return bool(value) if value in (0, 1) else None
+        text = str(value).strip().lower()
+        if text in {"true", "1", "да", "yes", "выполнено", "сделано", "ok", "✓"}:
+            return True
+        if text in {"false", "0", "нет", "no", "не выполнено", "не сделано", "-", "—"}:
+            return False
+        return None
 
 
 class JournalAiOut(BaseModel):

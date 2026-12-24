@@ -14,7 +14,6 @@ templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 ROLE_LABELS = {
     "owner": "Владелец",
-    "inspector": "Супервайзер",
     "worker": "Исполнитель",
 }
 TASK_STATUS_LABELS = {

@@ -7,12 +7,11 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import func, select
 
-from app.enums import AiCheck, InspectionStatus, PhotoKind, TaskStatus
+from app.enums import AiCheck, InspectionStatus, TaskStatus, UserRole
 from app.models import Event, Inspection, InspectionItem, Photo, Point, Task, Template, User
 from app.seed import seed_demo
 from app.services import ai
-from app.services.ocr_parsers import today_msk
-from app.services.storage import save_image
+from app.services.ocr_parsers import expected_dates, today_msk
 
 
 def _csrf(html: str) -> str:
@@ -27,7 +26,9 @@ def _image_bytes(color: str = "#cfd8dc") -> bytes:
     return buffer.getvalue()
 
 
-def test_ocr_journal_apply_submit_and_task_close(client: TestClient, db_session, monkeypatch):
+def test_journal_ocr_fills_checklist_submit_and_task_close(
+    client: TestClient, db_session, monkeypatch
+):
     assert seed_demo(db_session) is True
     owner = db_session.scalar(select(User).where(User.email == "owner@demo.local"))
     worker = db_session.scalar(select(User).where(User.email == "worker@demo.local"))
@@ -45,6 +46,8 @@ def test_ocr_journal_apply_submit_and_task_close(client: TestClient, db_session,
 
     new_page = client.get("/app/inspections/new")
     assert new_page.status_code == 200
+    assert 'name="period_days"' in new_page.text
+    today = today_msk()
     response = client.post(
         "/app/inspections",
         data={
@@ -52,6 +55,8 @@ def test_ocr_journal_apply_submit_and_task_close(client: TestClient, db_session,
             "point_id": str(point.id),
             "template_id": str(template.id),
             "assignee_id": str(worker.id),
+            "inspection_date": today.isoformat(),
+            "period_days": "3",
         },
         follow_redirects=False,
     )
@@ -63,19 +68,57 @@ def test_ocr_journal_apply_submit_and_task_close(client: TestClient, db_session,
     assert page.status_code == 200
     db_session.expire_all()
     inspection = db_session.get(Inspection, inspection_id)
-    journal = next(item for item in inspection.items if item.ai_check == AiCheck.JOURNAL)
+    assert inspection.period_days == 3
+    assert inspection.items[0].ai_check == AiCheck.JOURNAL
+    journal = inspection.items[0]
+    regular_items = [item for item in inspection.items if item.ai_check != AiCheck.JOURNAL]
+    kitchen_items = [item for item in regular_items if item.zone == "Кухня"]
+    kitchen_item = next(item for item in kitchen_items if "Бытовая техника" in item.text)
+    ivan = User(
+        workspace_id=owner.workspace_id,
+        email="ivan@demo.local",
+        password_hash=owner.password_hash,
+        name="Иван",
+        role=UserRole.WORKER,
+        is_active=True,
+    )
+    db_session.add(ivan)
+    db_session.commit()
 
-    today = today_msk()
-    missing_day = today - timedelta(days=3)
-    fake_records = [
+    days = expected_dates(today, 3)
+    fake_records = []
+    for item in regular_items:
+        if item.zone == "Кухня":
+            employee, done = "Иван", False
+        elif item.zone == "Входная группа":
+            employee, done = "Иван", True
+        else:
+            employee, done = "Мария", True
+        fake_records.append(
+            {
+                "date": today.isoformat(),
+                "employee": employee,
+                "zone": item.zone,
+                "done": done,
+            }
+        )
+    for day in days[:-1]:
+        fake_records.append(
+            {
+                "date": day,
+                "employee": "Мария",
+                "zone": "Входная группа",
+                "done": True,
+            }
+        )
+    fake_records.append(
         {
-            "date": (today - timedelta(days=offset)).isoformat(),
+            "date": (today - timedelta(days=5)).isoformat(),
             "employee": "Мария",
-            "zone": "Входная группа",
+            "zone": kitchen_item.zone,
+            "done": True,
         }
-        for offset in range(7)
-        if offset != 3
-    ]
+    )
 
     def fake_recognize(db, *, workspace_id, image_bytes, mime="image/jpeg"):
         assert image_bytes
@@ -86,7 +129,7 @@ def test_ocr_journal_apply_submit_and_task_close(client: TestClient, db_session,
     csrf = _csrf(page.text)
     upload = client.post(
         f"{location}/items/{journal.id}",
-        data={"csrf_token": csrf, "answer": "", "comment": ""},
+        data={"csrf_token": csrf},
         files={"photo": ("journal.jpg", _image_bytes(), "image/jpeg")},
         follow_redirects=False,
     )
@@ -94,45 +137,56 @@ def test_ocr_journal_apply_submit_and_task_close(client: TestClient, db_session,
     db_session.expire_all()
     journal = db_session.get(InspectionItem, journal.id)
     assert db_session.scalar(select(Photo).where(Photo.inspection_item_id == journal.id))
-    assert journal.ai_data["missing_dates"] == [missing_day.isoformat()]
-    assert journal.answer_bool is False
-    assert journal.passed is False
+    assert journal.ai_data["expected_dates"] == days
+    assert journal.ai_data["missing_dates"] == []
+    assert journal.ai_data["found_dates"] == days
+    assert journal.ai_data["filled_total"] == len(regular_items)
+    assert journal.ai_data["filled_passed"] == len(regular_items) - 2
+    assert (today - timedelta(days=5)).isoformat() in journal.ai_data["journal_dates"]
+    assert journal.ai_data["suggested_period_days"] == 6
+    assert journal.answer_bool is None
+    assert journal.passed is None
     assert journal.ai_confirmed is True
-    assert "Пропущены записи" in journal.comment
+    assert f"из {len(regular_items)} пунктов" in journal.comment
     ocr_events = db_session.scalar(
         select(func.count()).select_from(Event).where(Event.name == "ocr_applied")
     )
     assert ocr_events == 1
 
-    page = client.get(location)
-    assert "Пропущены записи" in page.text
-    assert missing_day.isoformat() in page.text
-    assert "Применить" not in page.text
+    kitchen_item = db_session.get(InspectionItem, kitchen_item.id)
+    assert kitchen_item.answer_bool is False
+    assert kitchen_item.passed is False
+    assert "не выполнено" in kitchen_item.comment
+    assert kitchen_item.ai_data["employee"] == "Иван"
+    passed_item = next(
+        item
+        for item in inspection.items
+        if item.ai_check != AiCheck.JOURNAL and item.zone == "Входная группа"
+    )
+    passed_item = db_session.get(InspectionItem, passed_item.id)
+    assert passed_item.answer_bool is True
+    assert passed_item.passed is True
+    assert "Иван" in passed_item.comment
+    assert passed_item.ai_data["employee"] == "Иван"
+    assert passed_item.ai_confirmed is True
 
+    page = client.get(location)
+    assert "Заполнено по журналу:" in page.text
+    assert f"из {len(regular_items)} пунктов" in page.text
+    assert "Период по журналу: 6 дн." in page.text
+
+    period_response = client.post(
+        f"{location}/items/{journal.id}/period",
+        data={"csrf_token": csrf, "period_days": "2"},
+        follow_redirects=False,
+    )
+    assert period_response.status_code == 303
+    db_session.expire_all()
     inspection = db_session.get(Inspection, inspection_id)
-    for item in inspection.items:
-        if item.id == journal.id:
-            continue
-        item.answer_bool = True
-        item.passed = True
-        if item.required_photo:
-            saved = save_image(_image_bytes("#e8f0e8"), owner.workspace_id)
-            db_session.add(
-                Photo(
-                    workspace_id=owner.workspace_id,
-                    inspection_item_id=item.id,
-                    kind=PhotoKind.EVIDENCE,
-                    storage_key=saved.storage_key,
-                    thumb_key=saved.thumb_key,
-                    mime=saved.mime,
-                    size=saved.size,
-                    width=saved.width,
-                    height=saved.height,
-                )
-            )
-    db_session.commit()
+    journal = db_session.get(InspectionItem, journal.id)
+    assert inspection.period_days == 2
+    assert journal.ai_data["expected_dates"] == expected_dates(today, 2)
 
-    page = client.get(location)
     response = client.post(
         f"{location}/submit",
         data={"csrf_token": _csrf(page.text)},
@@ -144,25 +198,21 @@ def test_ocr_journal_apply_submit_and_task_close(client: TestClient, db_session,
     db_session.expire_all()
     inspection = db_session.get(Inspection, inspection_id)
     assert inspection.status == InspectionStatus.SUBMITTED
-    assert inspection.score_percent == 88
-    assert inspection.critical_failed is False
+    assert inspection.score_percent == 78
     assert inspection.passed is False
 
-    task = db_session.scalar(select(Task).where(Task.inspection_id == inspection.id))
-    assert task is not None
-    assert task.status == TaskStatus.OPEN
-    assert task.assignee_id == worker.id
-    assert task.title.startswith("Устранить: Журнал уборки")
-    assert task.due_at is not None
-    event_counts = dict(
-        db_session.execute(select(Event.name, func.count()).group_by(Event.name)).all()
-    )
-    assert event_counts["inspection_completed"] == 1
-    assert event_counts["task_created"] == 1
+    tasks = db_session.scalars(
+        select(Task).where(Task.inspection_id == inspection.id).order_by(Task.title)
+    ).all()
+    assert len(tasks) == 2
+    assert all(task.status == TaskStatus.OPEN for task in tasks)
+    assert all(task.assignee_id == ivan.id for task in tasks)
+    kitchen_task = next(task for task in tasks if "Бытовая техника" in task.title)
+    assert kitchen_task.due_at is not None
 
     result_page = client.get(result_location)
     assert result_page.status_code == 200
-    assert "88%" in result_page.text
+    assert "78%" in result_page.text
     assert "Проверка не пройдена" in result_page.text
     assert 'class="inspection-item__score"' in result_page.text
     assert "Критич" not in result_page.text
@@ -170,68 +220,68 @@ def test_ocr_journal_apply_submit_and_task_close(client: TestClient, db_session,
     client.cookies.clear()
     assert client.post(
         "/login",
-        data={"email": worker.email, "password": "demo12345"},
+        data={"email": ivan.email, "password": "demo12345"},
         follow_redirects=False,
     ).status_code == 303
     tasks_page = client.get("/app/tasks")
-    assert "Журнал уборки ведётся ежедневно" in tasks_page.text
+    assert "Бытовая техника (микроволновка, холодильник) чистая" in tasks_page.text
     assert "Устранить:" not in tasks_page.text
 
-    detail = client.get(f"/app/tasks/{task.id}")
+    detail = client.get(f"/app/tasks/{kitchen_task.id}")
     assert detail.status_code == 200
     task_csrf = _csrf(detail.text)
     assert client.post(
-        f"/app/tasks/{task.id}/start",
+        f"/app/tasks/{kitchen_task.id}/start",
         data={"csrf_token": task_csrf},
         follow_redirects=False,
     ).status_code == 303
     db_session.expire_all()
-    task = db_session.get(Task, task.id)
-    assert task.status == TaskStatus.IN_PROGRESS
+    kitchen_task = db_session.get(Task, kitchen_task.id)
+    assert kitchen_task.status == TaskStatus.IN_PROGRESS
 
     no_photo = client.post(
-        f"/app/tasks/{task.id}/close",
+        f"/app/tasks/{kitchen_task.id}/close",
         data={"csrf_token": task_csrf, "comment": "готово"},
         follow_redirects=False,
     )
     assert no_photo.status_code == 303
     assert "error=" in no_photo.headers["location"]
     db_session.expire_all()
-    task = db_session.get(Task, task.id)
-    assert task.status == TaskStatus.IN_PROGRESS
-    assert task.after_photo_id is None
+    kitchen_task = db_session.get(Task, kitchen_task.id)
+    assert kitchen_task.status == TaskStatus.IN_PROGRESS
+    assert kitchen_task.after_photo_id is None
 
     closed = client.post(
-        f"/app/tasks/{task.id}/close",
-        data={"csrf_token": task_csrf, "comment": "Журнал восстановлен"},
+        f"/app/tasks/{kitchen_task.id}/close",
+        data={"csrf_token": task_csrf, "comment": "Микроволновка вымыта"},
         files={"photo": ("after.jpg", _image_bytes("#e4f2e8"), "image/jpeg")},
         follow_redirects=False,
     )
     assert closed.status_code == 303
     assert "error" not in closed.headers["location"]
     db_session.expire_all()
-    task = db_session.get(Task, task.id)
-    assert task.status == TaskStatus.CLOSED
-    assert task.after_photo_id is not None
-    assert task.closed_at is not None
-    assert task.closed_by == worker.id
+    kitchen_task = db_session.get(Task, kitchen_task.id)
+    assert kitchen_task.status == TaskStatus.CLOSED
+    assert kitchen_task.after_photo_id is not None
+    assert kitchen_task.closed_at is not None
+    assert kitchen_task.closed_by == ivan.id
     closed_events = db_session.scalar(
         select(func.count()).select_from(Event).where(Event.name == "task_closed")
     )
     assert closed_events == 1
-    photo_response = client.get(f"/app/photos/{task.after_photo_id}")
+    photo_response = client.get(f"/app/photos/{kitchen_task.after_photo_id}")
     assert photo_response.status_code == 200
     assert photo_response.headers["content-type"].startswith("image/jpeg")
 
     reopen = client.post(
-        f"/app/tasks/{task.id}/reopen",
+        f"/app/tasks/{kitchen_task.id}/reopen",
         data={"csrf_token": task_csrf},
         follow_redirects=False,
     )
     assert reopen.status_code == 403
 
 
-def test_backdated_inspection_uses_its_date_for_journal_ocr(
+def test_backdated_inspection_and_custom_period_use_inspection_date(
     client: TestClient, db_session, monkeypatch
 ):
     assert seed_demo(db_session) is True
@@ -259,9 +309,21 @@ def test_backdated_inspection_uses_its_date_for_journal_ocr(
         "template_id": str(template.id),
         "assignee_id": str(worker.id),
     }
+    bad_period = client.post(
+        "/app/inspections",
+        data={**payload, "inspection_date": today.isoformat(), "period_days": "0"},
+        follow_redirects=False,
+    )
+    assert bad_period.status_code == 303
+    assert "error=" in bad_period.headers["location"]
+
     future = client.post(
         "/app/inspections",
-        data={**payload, "inspection_date": (today + timedelta(days=1)).isoformat()},
+        data={
+            **payload,
+            "inspection_date": (today + timedelta(days=1)).isoformat(),
+            "period_days": "2",
+        },
         follow_redirects=False,
     )
     assert future.status_code == 303
@@ -270,7 +332,11 @@ def test_backdated_inspection_uses_its_date_for_journal_ocr(
     inspection_date = today - timedelta(days=10)
     created = client.post(
         "/app/inspections",
-        data={**payload, "inspection_date": inspection_date.isoformat()},
+        data={
+            **payload,
+            "inspection_date": inspection_date.isoformat(),
+            "period_days": "2",
+        },
         follow_redirects=False,
     )
     assert created.status_code == 303
@@ -279,17 +345,20 @@ def test_backdated_inspection_uses_its_date_for_journal_ocr(
     db_session.expire_all()
     inspection = db_session.get(Inspection, inspection_id)
     assert inspection.inspection_date == inspection_date
+    assert inspection.period_days == 2
     journal = next(item for item in inspection.items if item.ai_check == AiCheck.JOURNAL)
+    regular_items = [item for item in inspection.items if item.ai_check != AiCheck.JOURNAL]
 
-    missing_day = inspection_date - timedelta(days=2)
+    days = expected_dates(inspection_date, 2)
     fake_records = [
         {
-            "date": (inspection_date - timedelta(days=offset)).isoformat(),
+            "date": day,
             "employee": "Мария",
-            "zone": "Входная группа",
+            "zone": item.zone,
+            "done": True,
         }
-        for offset in range(7)
-        if offset != 2
+        for day in days
+        for item in regular_items
     ]
 
     def fake_recognize(db, *, workspace_id, image_bytes, mime="image/jpeg"):
@@ -300,19 +369,25 @@ def test_backdated_inspection_uses_its_date_for_journal_ocr(
     page = client.get(location)
     assert page.status_code == 200
     assert inspection_date.strftime("%d.%m.%Y") in page.text
+    assert "период журнала: 2 дн." in page.text
     upload = client.post(
         f"{location}/items/{journal.id}",
-        data={"csrf_token": _csrf(page.text), "answer": "", "comment": ""},
+        data={"csrf_token": _csrf(page.text)},
         files={"photo": ("journal.jpg", _image_bytes(), "image/jpeg")},
         follow_redirects=False,
     )
     assert upload.status_code == 303
     db_session.expire_all()
     journal = db_session.get(InspectionItem, journal.id)
-    assert journal.ai_data["missing_dates"] == [missing_day.isoformat()]
-    assert journal.ai_data["expected_dates"][-1] == inspection_date.isoformat()
-    assert journal.answer_bool is False
-    assert journal.passed is False
+    assert journal.ai_data["expected_dates"] == days
+    assert journal.ai_data["missing_dates"] == []
+    assert journal.ai_data["found_dates"] == days
+    assert journal.ai_data["filled_passed"] == len(regular_items)
+    assert journal.ai_data["filled_total"] == len(regular_items)
+    for item in regular_items:
+        refreshed = db_session.get(InspectionItem, item.id)
+        assert refreshed.answer_bool is True
+        assert refreshed.passed is True
 
 
 def test_foreign_inspection_returns_404(client: TestClient, db_session):

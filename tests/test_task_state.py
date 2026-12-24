@@ -15,7 +15,7 @@ def test_in_progress_transitions():
     assert can_transition("in_progress", "open") is False
 
 
-def test_closed_reopen_only_with_inspector():
+def test_closed_reopen_only_with_owner():
     assert can_transition("closed", "in_progress") is True
     assert is_reopen("closed", "in_progress") is True
     assert is_reopen("open", "in_progress") is False

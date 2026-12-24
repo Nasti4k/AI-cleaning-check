@@ -4,7 +4,7 @@ import uuid
 
 from app.enums import UserRole
 
-# Действия, доступные owner и inspector (операционная работа).
+# Действия, доступные владельцу (операционная работа).
 OPS_ACTIONS = {
     "templates.manage",
     "points.manage",
@@ -33,9 +33,9 @@ def can(
     if action == "team.manage":
         return user.role == UserRole.OWNER
     if action in OPS_ACTIONS:
-        return user.role in (UserRole.OWNER, UserRole.INSPECTOR)
+        return user.role == UserRole.OWNER
     if action in ("tasks.view", "tasks.work"):
-        if user.role in (UserRole.OWNER, UserRole.INSPECTOR):
+        if user.role == UserRole.OWNER:
             return True
         if user.role == UserRole.WORKER:
             return assignee_id is not None and assignee_id == user.id

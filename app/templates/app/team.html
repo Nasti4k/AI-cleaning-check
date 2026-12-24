@@ -1,7 +1,7 @@
 {% extends "app/base.html" %}
 
 {% block title %}Команда — Аудит-Lite Клининг{% endblock %}
-{% block meta_description %}Сотрудники компании: супервайзеры и исполнители.{% endblock %}
+{% block meta_description %}Сотрудники компании: исполнители.{% endblock %}
 
 {% block content %}
 <div class="app-head">
@@ -53,14 +53,6 @@
         <label for="team-email">Email <span class="req" aria-hidden="true">*</span></label>
         <input id="team-email" name="email" type="email" inputmode="email" maxlength="255" value="{{ form.get('email', '') }}" required>
         {% if errors.get('email') %}<p class="field-error">{{ errors.email }}</p>{% endif %}
-      </div>
-      <div class="field">
-        <label for="team-role">Роль <span class="req" aria-hidden="true">*</span></label>
-        <select id="team-role" name="role" required>
-          <option value="worker" {% if form.get('role', 'worker') == 'worker' %}selected{% endif %}>Исполнитель — видит только свои задачи</option>
-          <option value="inspector" {% if form.get('role') == 'inspector' %}selected{% endif %}>Супервайзер — шаблоны, объекты, проверки, задачи</option>
-        </select>
-        {% if errors.get('role') %}<p class="field-error">{{ errors.role }}</p>{% endif %}
       </div>
       <div class="field">
         <label for="team-password">Пароль <span class="req" aria-hidden="true">*</span></label>

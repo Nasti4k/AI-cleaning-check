@@ -7,9 +7,8 @@ from PIL import Image
 from sqlalchemy import func, select
 
 from app.enums import InspectionStatus, TaskStatus
-from app.models import Event, Inspection, InspectionItem, Photo, Point, Task, Template, User
+from app.models import Event, Inspection, Point, Task, Template, User
 from app.seed import seed_demo
-from app.services import ai
 
 
 def _csrf(html: str) -> str:
@@ -24,13 +23,7 @@ def _image_bytes(color: str = "#cfd8dc") -> bytes:
     return buffer.getvalue()
 
 
-def test_inspection_checklist_submit_tasks_and_worker_close(
-    client: TestClient, db_session, monkeypatch
-):
-    def fake_recognize(db, *, workspace_id, image_bytes, mime="image/jpeg"):
-        raise ai.AiError("Не удалось распознать, заполните вручную.")
-
-    monkeypatch.setattr(ai, "recognize_journal", fake_recognize)
+def test_inspection_checklist_submit_tasks_and_worker_close(client: TestClient, db_session):
     assert seed_demo(db_session) is True
     owner = db_session.scalar(select(User).where(User.email == "owner@demo.local"))
     worker = db_session.scalar(select(User).where(User.email == "worker@demo.local"))
@@ -69,39 +62,33 @@ def test_inspection_checklist_submit_tasks_and_worker_close(
     assert "1 / 12" not in page.text
     db_session.expire_all()
     inspection = db_session.get(Inspection, inspection_id)
-    items = list(inspection.items)
-    journal_item = next(item for item in items if item.ai_check == "journal")
+    assert inspection.items[0].ai_check == "journal"
+    assert inspection.items[0].required_photo is False
+    items = [item for item in inspection.items if item.ai_check != "journal"]
     kitchen_item = next(item for item in items if "Бытовая техника" in item.text)
-    journal_item_id = journal_item.id
+    supplies_item = next(item for item in items if "Расходники" in item.text)
 
     csrf = _csrf(page.text)
     for item in items:
         data = {"csrf_token": csrf, "answer": "yes", "comment": ""}
-        files = None
-        if item.id == journal_item_id:
-            data = {"csrf_token": csrf, "answer": "no", "comment": "Журнал не заполнен"}
-            files = {"photo": ("before.jpg", _image_bytes(), "image/jpeg")}
-        elif item.id == kitchen_item.id:
+        if item.id == kitchen_item.id:
             data = {
                 "csrf_token": csrf,
                 "answer": "no",
                 "comment": "Жирные пятна на полке микроволновки",
             }
+        elif item.id == supplies_item.id:
+            data = {
+                "csrf_token": csrf,
+                "answer": "no",
+                "comment": "Не пополнены расходники",
+            }
         saved = client.post(
             f"{location}/items/{item.id}",
             data=data,
-            files=files,
             follow_redirects=False,
         )
         assert saved.status_code == 303
-
-    db_session.expire_all()
-    journal_item = db_session.get(InspectionItem, journal_item_id)
-    assert db_session.scalar(
-        select(Photo).where(Photo.inspection_item_id == journal_item_id)
-    )
-    assert journal_item.answer_bool is False
-    assert journal_item.passed is False
 
     page = client.get(location)
     response = client.post(
@@ -115,7 +102,7 @@ def test_inspection_checklist_submit_tasks_and_worker_close(
     db_session.expire_all()
     inspection = db_session.get(Inspection, inspection_id)
     assert inspection.status == InspectionStatus.SUBMITTED
-    assert inspection.score_percent == 76
+    assert inspection.score_percent == 80
     assert inspection.critical_failed is False
     assert inspection.passed is False
 
@@ -125,10 +112,10 @@ def test_inspection_checklist_submit_tasks_and_worker_close(
     assert len(tasks) == 2
     assert all(task.status == TaskStatus.OPEN for task in tasks)
     assert all(task.assignee_id == worker.id for task in tasks)
-    journal_task = next(task for task in tasks if "Журнал уборки" in task.title)
     kitchen_task = next(task for task in tasks if "Бытовая техника" in task.title)
-    assert journal_task.before_photo_id is not None
-    assert journal_task.due_at is not None
+    supplies_task = next(task for task in tasks if "Расходники" in task.title)
+    assert kitchen_task.due_at is not None
+    assert supplies_task.due_at is not None
     event_counts = dict(
         db_session.execute(select(Event.name, func.count()).group_by(Event.name)).all()
     )
@@ -137,7 +124,7 @@ def test_inspection_checklist_submit_tasks_and_worker_close(
 
     result_page = client.get(result_location)
     assert result_page.status_code == 200
-    assert "76%" in result_page.text
+    assert "80%" in result_page.text
     assert "Проверка не пройдена" in result_page.text
     assert f'href="/r/{inspection.public_token}"' in result_page.text
 

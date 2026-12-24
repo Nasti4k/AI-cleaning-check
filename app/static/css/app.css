@@ -1901,6 +1901,19 @@ textarea[aria-invalid="true"] {
   margin: 0;
 }
 
+.ai-mini .caption {
+  margin: 0;
+}
+
+.journal-period-form {
+  display: grid;
+  gap: 8px;
+}
+
+.journal-period-form .field {
+  margin: 0;
+}
+
 .inline-error,
 .inline-warn,
 .inline-ok {

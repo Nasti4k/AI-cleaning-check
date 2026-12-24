@@ -68,7 +68,7 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint(
-            "role IN ('owner', 'inspector', 'worker')",
+            "role IN ('owner', 'worker')",
             name="role",
         ),
     )
@@ -221,6 +221,12 @@ class Inspection(Base):
         nullable=False,
         default=_today_msk,
         server_default=sql_text("CURRENT_DATE"),
+    )
+    period_days: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=7,
+        server_default=sql_text("7"),
     )
     started_at: Mapped[datetime] = _created_at()
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

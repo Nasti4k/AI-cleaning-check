@@ -21,7 +21,7 @@ from app.services.storage import MAX_UPLOAD_BYTES
 from app.templating import render
 
 router = APIRouter(prefix="/app/templates")
-OpsUser = Annotated[User, Depends(require_roles("owner", "inspector"))]
+OpsUser = Annotated[User, Depends(require_roles("owner"))]
 Db = Annotated[Session, Depends(get_db)]
 
 ITEM_KEY_RE = re.compile(r"^item-(\d+)-(id|zone|text|points|required_photo|ai_check)$")

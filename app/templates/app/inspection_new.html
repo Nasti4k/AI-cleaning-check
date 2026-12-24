@@ -57,7 +57,12 @@
     <div class="field">
       <label for="insp-date">Дата проверки <span class="req" aria-hidden="true">*</span></label>
       <input id="insp-date" name="inspection_date" type="date" value="{{ today }}" max="{{ today }}" required>
-      <p class="field-hint">Можно выбрать прошедшую дату — журнал проверим за 7 дней до неё.</p>
+      <p class="field-hint">Можно выбрать прошедшую дату.</p>
+    </div>
+    <div class="field">
+      <label for="insp-period">Период проверки журнала, дней <span class="req" aria-hidden="true">*</span></label>
+      <input id="insp-period" name="period_days" type="number" inputmode="numeric" min="1" max="365" value="{{ period_days }}" required>
+      <p class="field-hint">Произвольное число дней до даты проверки включительно. Например, 1 — только день проверки, 14 — две недели.</p>
     </div>
     <div class="field">
       <label for="insp-assignee">Ответственный за задачи <span class="req" aria-hidden="true">*</span></label>

@@ -14,7 +14,7 @@ from app.security import require_csrf
 from app.templating import render
 
 router = APIRouter(prefix="/app/points")
-OpsUser = Annotated[User, Depends(require_roles("owner", "inspector"))]
+OpsUser = Annotated[User, Depends(require_roles("owner"))]
 Db = Annotated[Session, Depends(get_db)]
 
 

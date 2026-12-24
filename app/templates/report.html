@@ -65,6 +65,27 @@
     <ul class="report-list">
       {% for item in items %}
       {% set photo = photos.get(item.id) %}
+      {% if item.ai_check == 'journal' %}
+        {% if photo or item.ai_data or item.comment %}
+        <li class="report-row">
+          <div class="report-row__line">
+            <span class="report-row__index">{{ loop.index }}</span>
+            <div class="report-row__body">
+              <div class="report-row__meta">
+                <span class="report-row__zone">{{ item.zone or 'Журнал' }}</span>
+              </div>
+              <p class="report-row__text">{{ item.text }}</p>
+              {% if item.comment %}<p class="report-row__comment">{{ item.comment }}</p>{% endif %}
+            </div>
+          </div>
+          {% if photo %}
+          <figure class="report-photo">
+            <img src="{{ report_url }}/photos/{{ photo.id }}" alt="Фото журнала" loading="lazy">
+          </figure>
+          {% endif %}
+        </li>
+        {% endif %}
+      {% else %}
       <li class="report-row">
         <div class="report-row__line">
           <span class="report-row__index">{{ loop.index }}</span>
@@ -86,6 +107,7 @@
         </figure>
         {% endif %}
       </li>
+      {% endif %}
       {% endfor %}
     </ul>
   </section>

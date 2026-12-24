@@ -23,7 +23,6 @@ TEAM_ERRORS = {
     "name": "Укажите имя",
     "email": "Укажите корректный email",
     "password": "Пароль — минимум 8 символов",
-    "role": "Выберите роль: супервайзер или исполнитель",
 }
 
 
@@ -43,18 +42,15 @@ def team_add(
     csrf_token: str = Form(""),
     name: str = Form(""),
     email: str = Form(""),
-    role: str = Form(""),
     password: str = Form(""),
 ):
     require_csrf(request, csrf_token)
-    form = {"name": name.strip()[:200], "email": email.strip().lower()[:255], "role": role}
+    form = {"name": name.strip()[:200], "email": email.strip().lower()[:255]}
     errors: dict[str, str] = {}
     if not form["name"]:
         errors["name"] = TEAM_ERRORS["name"]
     if not EMAIL_RE.match(form["email"]):
         errors["email"] = TEAM_ERRORS["email"]
-    if role not in (UserRole.INSPECTOR, UserRole.WORKER):
-        errors["role"] = TEAM_ERRORS["role"]
     if len(password) < 8:
         errors["password"] = TEAM_ERRORS["password"]
     if not errors and db.scalar(select(User).where(User.email == form["email"])) is not None:
@@ -76,7 +72,7 @@ def team_add(
         email=form["email"],
         password_hash=hash_password(password),
         name=form["name"],
-        role=role,
+        role=UserRole.WORKER,
     )
     db.add(member)
     db.flush()
@@ -85,7 +81,7 @@ def team_add(
         "member_added",
         workspace_id=user.workspace_id,
         user_id=user.id,
-        meta={"member_id": str(member.id), "role": role},
+        meta={"member_id": str(member.id), "role": UserRole.WORKER},
     )
     db.commit()
     return RedirectResponse(url="/app/team", status_code=303)

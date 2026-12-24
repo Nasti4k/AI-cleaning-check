@@ -36,7 +36,6 @@ from app.services.storage import save_image
 DEMO_PASSWORD = "demo12345"
 DEMO_USERS = (
     ("owner@demo.local", "Ольга", UserRole.OWNER),
-    ("inspector@demo.local", "Ирина", UserRole.INSPECTOR),
     ("worker@demo.local", "Мария", UserRole.WORKER),
 )
 
@@ -46,29 +45,28 @@ DEMO_POINTS = (
     ("Офис «Вектор»", "ул. Офисная, 7", "ООО «Вектор»"),
 )
 
-# (zone, text, points, required_photo, ai_check) — сумма баллов 100.
+# (zone, text, points, required_photo, ai_check) — обычные пункты в сумме 100.
 DEMO_TEMPLATE_ITEMS = (
+    ("Журнал", "Журнал уборки", 1, False, AiCheck.JOURNAL),
     ("Входная группа", "Коврики и напольное покрытие чистые, без грязи и песка",
-     8, False, AiCheck.NONE),
+     10, False, AiCheck.NONE),
     ("Входная группа", "Стеклянные двери и ручки без отпечатков и разводов",
-     6, False, AiCheck.NONE),
-    ("Лестницы", "Ступени и площадки вымыты, без мусора", 8, False, AiCheck.NONE),
-    ("Лестницы", "Перила и поручни чистые, без пыли", 8, False, AiCheck.NONE),
+     8, False, AiCheck.NONE),
+    ("Лестницы", "Ступени и площадки вымыты, без мусора", 10, False, AiCheck.NONE),
+    ("Лестницы", "Перила и поручни чистые, без пыли", 10, False, AiCheck.NONE),
     ("Санузлы", "Унитазы и раковины чистые, без налёта и запаха",
      10, False, AiCheck.NONE),
-    ("Санузлы", "Зеркала и смесители без разводов", 8, False, AiCheck.NONE),
+    ("Санузлы", "Зеркала и смесители без разводов", 10, False, AiCheck.NONE),
     ("Санузлы", "Расходники (мыло, бумага, полотенца) восполнены",
      8, False, AiCheck.NONE),
     ("Кухня", "Столешницы и раковины чистые, без крошек и жира",
-     8, False, AiCheck.NONE),
+     10, False, AiCheck.NONE),
     ("Кухня", "Бытовая техника (микроволновка, холодильник) чистая",
      12, False, AiCheck.NONE),
     ("Кабинеты и коридоры", "Полы вымыты, плинтусы и углы без пыли",
      8, False, AiCheck.NONE),
     ("Кабинеты и коридоры", "Мусорные корзины пусты, пакеты заменены",
      4, False, AiCheck.NONE),
-    ("Документация", "Журнал уборки ведётся ежедневно, пропусков нет",
-     12, True, AiCheck.JOURNAL),
 )
 
 DEMO_DRAFT_ITEMS = (
@@ -198,6 +196,7 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
             comment="Демо-проверка за прошлую дату",
             public_token=secrets.token_urlsafe(16),
             inspection_date=completed_at.astimezone(MSK).date(),
+            period_days=7,
             completed_at=completed_at,
         )
         db.add(inspection)
@@ -205,7 +204,26 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
 
         inspection_items: list[InspectionItem] = []
         for index, item in enumerate(template.items):
-            failed = item.ai_check == AiCheck.JOURNAL or "Бытовая техника" in item.text
+            if item.ai_check == AiCheck.JOURNAL:
+                answer_bool = None
+                passed = None
+                comment = None
+            else:
+                failed = (
+                    "Бытовая техника" in item.text
+                    or "Расходники" in item.text
+                )
+                answer_bool = not failed
+                passed = not failed
+                comment = (
+                    "На полке микроволновки жирные пятна"
+                    if "Бытовая техника" in item.text
+                    else (
+                        "Не пополнены расходники (бумага, мыло)"
+                        if "Расходники" in item.text
+                        else None
+                    )
+                )
             inspection_item = InspectionItem(
                 inspection_id=inspection.id,
                 template_item_id=item.id,
@@ -215,11 +233,9 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
                 required_photo=item.required_photo,
                 critical=False,
                 ai_check=item.ai_check,
-                answer_bool=not failed,
-                comment="Не заполнен журнал за два дня" if item.ai_check == AiCheck.JOURNAL else (
-                    "На полке микроволновки жирные пятна" if failed else None
-                ),
-                passed=not failed,
+                answer_bool=answer_bool,
+                comment=comment,
+                passed=passed,
                 order_index=index,
             )
             db.add(inspection_item)
@@ -233,9 +249,13 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
         inspection.critical_failed = False
         inspection.passed = score.passed
 
-        failed_items = [item for item in inspection_items if not item.passed]
+        failed_items = [
+            item
+            for item in inspection_items
+            if item.ai_check != AiCheck.JOURNAL and not item.passed
+        ]
         for failed_item in failed_items:
-            is_journal = failed_item.ai_check == AiCheck.JOURNAL
+            is_closed_demo = "Расходники" in failed_item.text
             task = Task(
                 workspace_id=workspace.id,
                 inspection_id=inspection.id,
@@ -249,14 +269,14 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
                 assignee_id=worker.id,
                 due_at=(
                     completed_at + timedelta(hours=24)
-                    if is_journal
+                    if is_closed_demo
                     else now - timedelta(hours=5)
                 ),
-                status=TaskStatus.CLOSED if is_journal else TaskStatus.OPEN,
+                status=TaskStatus.CLOSED if is_closed_demo else TaskStatus.OPEN,
             )
             db.add(task)
             db.flush()
-            if is_journal:
+            if is_closed_demo:
                 evidence_saved = save_image(
                     _demo_image("#dbe7ee", "#8aa4b5"), workspace.id
                 )
@@ -294,7 +314,7 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
                 task.closed_at = completed_at + timedelta(hours=22)
                 task.closed_by = worker.id
                 task.started_at = completed_at + timedelta(hours=3)
-                task.close_comment = "Журнал заполнен, пропуски восстановлены."
+                task.close_comment = "Расходники пополнены, фото приложено."
         created = True
 
     # Демо-пункт «Унитазы…» — обычный пункт с ответом Да/Нет, фото необязательно.
@@ -322,6 +342,19 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
     ).all()
     for item in draft_sanitary_items:
         if item.required_photo and item.ai_check == AiCheck.NONE:
+            item.required_photo = False
+            created = True
+
+    journal_template_items = db.scalars(
+        select(TemplateItem)
+        .join(Template, Template.id == TemplateItem.template_id)
+        .where(
+            Template.workspace_id == workspace.id,
+            TemplateItem.ai_check == AiCheck.JOURNAL,
+        )
+    ).all()
+    for item in journal_template_items:
+        if item.required_photo:
             item.required_photo = False
             created = True
 
@@ -367,7 +400,7 @@ def seed_demo(db: Session) -> bool:
         created = True
 
     owner = users_by_email[DEMO_USERS[0][0]]
-    worker = users_by_email[DEMO_USERS[2][0]]
+    worker = users_by_email[DEMO_USERS[1][0]]
     if _seed_demo_tree(db, workspace, owner, worker):
         created = True
 

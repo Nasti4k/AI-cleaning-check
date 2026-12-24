@@ -64,7 +64,7 @@
       <h2>Пункты чек-листа</h2>
       <button type="button" class="btn btn--secondary btn--sm" id="add-item-btn" {% if not editable %}disabled{% endif %}>+ Пункт</button>
     </div>
-    <p class="caption">Чтобы удалить пункт, очистите его текст. Баллы — от 1 до 10. Для OCR журнала уборки выберите «OCR журнала уборки» и обязательное фото.</p>
+    <p class="caption">Чтобы удалить пункт, очистите его текст. Баллы — от 1 до 10. Для OCR журнала уборки выберите «OCR журнала уборки»: карточка журнала показывается первой и необязательна к заполнению, её баллы не входят в итог проверки.</p>
 
     <ul class="item-list" id="items-container">
       {% for row in rows %}
