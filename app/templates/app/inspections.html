@@ -16,6 +16,34 @@
   <a class="btn" href="/app/inspections/new">Новая проверка</a>
 </div>
 
+{% if drafts %}
+<h2 class="section-title">Незавершённые проверки</h2>
+<p class="caption">Черновики тоже привязаны к объекту и шаблону: завершите или удалите их, чтобы освободить объект и шаблон.</p>
+<ul class="card-list">
+  {% for inspection in drafts %}
+  <li class="card object-card">
+    <div class="object-card__head">
+      <div>
+        <h2>{{ point_names.get(inspection.point_id, 'Объект') }}</h2>
+        <p class="muted">{{ template_names.get(inspection.template_id, 'Чек-лист') }}</p>
+      </div>
+      <span class="tag">Черновик</span>
+    </div>
+    <p class="object-card__meta">
+      Дата проверки: {{ inspection.inspection_date | date_ru }}
+    </p>
+    <div class="object-card__actions">
+      <a class="btn btn--sm" href="/app/inspections/{{ inspection.id }}">Продолжить</a>
+      <form method="post" action="/app/inspections/{{ inspection.id }}/delete" onsubmit="return confirm('Удалить черновик проверки?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn--danger btn--sm">Удалить</button>
+      </form>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
 {% if inspections %}
 <ul class="card-list">
   {% for inspection in inspections %}
@@ -48,9 +76,11 @@
   {% endfor %}
 </ul>
 {% else %}
+{% if not drafts %}
 <div class="card empty-state">
   <h2>Сохранённых проверок пока нет</h2>
   <p class="muted">Нажмите «Новая проверка» выше — после завершения проверка появится здесь вместе со ссылкой на отчёт.</p>
 </div>
+{% endif %}
 {% endif %}
 {% endblock %}

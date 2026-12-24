@@ -225,7 +225,7 @@ def _inspection_context(
 
 @router.get("", response_class=HTMLResponse)
 def inspections_list(request: Request, user: OpsUser, db: Db):
-    inspections = db.scalars(
+    submitted = db.scalars(
         select(Inspection)
         .where(
             Inspection.workspace_id == user.workspace_id,
@@ -233,9 +233,18 @@ def inspections_list(request: Request, user: OpsUser, db: Db):
         )
         .order_by(Inspection.completed_at.desc())
     ).all()
-    point_ids = {inspection.point_id for inspection in inspections}
-    template_ids = {inspection.template_id for inspection in inspections}
-    inspector_ids = {inspection.inspector_id for inspection in inspections}
+    drafts = db.scalars(
+        select(Inspection)
+        .where(
+            Inspection.workspace_id == user.workspace_id,
+            Inspection.status == InspectionStatus.DRAFT,
+        )
+        .order_by(Inspection.started_at.desc())
+    ).all()
+    all_inspections = [*submitted, *drafts]
+    point_ids = {inspection.point_id for inspection in all_inspections}
+    template_ids = {inspection.template_id for inspection in all_inspections}
+    inspector_ids = {inspection.inspector_id for inspection in all_inspections}
     point_names = {
         point.id: point.name
         for point in db.scalars(select(Point).where(Point.id.in_(point_ids))).all()
@@ -252,7 +261,8 @@ def inspections_list(request: Request, user: OpsUser, db: Db):
         request,
         "app/inspections.html",
         {
-            "inspections": list(inspections),
+            "inspections": list(submitted),
+            "drafts": list(drafts),
             "point_names": point_names,
             "template_names": template_names,
             "inspector_names": inspector_names,

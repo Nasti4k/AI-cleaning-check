@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Аудит-Lite — контроль качества уборки за 10 минут | чек-листы, фото, отчёты{% endblock %}
-{% block meta_description %}Лёгкий сервис для клининговых компаний с 3–30 объектами: AI-чек-лист, проверки с телефона с фото, задачи с фото «после» и отчёт заказчику по ссылке. 14 дней бесплатно.{% endblock %}
+{% block meta_description %}Лёгкий сервис для клининговых компаний с 3–30 объектами: AI-чек-лист, проверки с телефона с фото, задачи с фото «после» и отчёт заказчику по ссылке.{% endblock %}
 
 {% block body_class %}landing-body{% endblock %}
 {% block main_class %}landing{% endblock %}
@@ -18,10 +18,9 @@
       <h1>Контроль качества уборки за 10 минут</h1>
       <p class="lead">AI-чек-лист, обход объекта с телефона с фото, задачи с фото «после» и отчёт заказчику одной ссылкой. Для клининговых компаний с 3–30 объектами.</p>
       <div class="hero__actions">
-        <a class="btn btn--lg" href="#lead" data-cta="hero">Запустить бесплатный пилот</a>
-        <a class="link-quiet" href="/login">Войти</a>
+        <a class="btn btn--lg" href="#lead" data-cta="hero">Оставить заявку</a>
       </div>
-      <p class="caption">14 дней бесплатно, без карты, настройка за вечер.</p>
+      <p class="caption">Работает в браузере телефона, настройка за вечер.</p>
     </div>
 
     <div class="phone" aria-hidden="true">
@@ -85,40 +84,6 @@
   </div>
 </section>
 
-<section class="section" id="benefits">
-  <div class="container">
-    <p class="eyebrow">Что меняется</p>
-    <h2>Боль → результат</h2>
-    <div class="benefit-grid">
-      <article class="card benefit">
-        <p class="benefit__pain">Спор с заказчиком «убрали / не убрали»</p>
-        <p class="benefit__solution">Фото и комментарий по каждому пункту, публичная ссылка отчёта.</p>
-      </article>
-      <article class="card benefit">
-        <p class="benefit__pain">Долгие объезды и ручные отчёты</p>
-        <p class="benefit__solution">Чек-лист и отчёт собираются на телефоне за минуты.</p>
-      </article>
-      <article class="card benefit">
-        <p class="benefit__pain">Переделки теряются</p>
-        <p class="benefit__solution">Задача создаётся из каждого провала, закрыть её можно только с фото «после».</p>
-      </article>
-      <article class="card benefit">
-        <p class="benefit__pain">Владелец не видит картину</p>
-        <p class="benefit__solution">Сводка по объектам: последний балл, динамика, открытые и просроченные задачи.</p>
-      </article>
-      <article class="card benefit">
-        <p class="benefit__pain">Нужно быстро собрать чек-лист под объект</p>
-        <p class="benefit__solution">Фото журнала уборки → AI распознаёт зоны и собирает черновик чек-листа, вы его поправляете.</p>
-      </article>
-      <article class="card benefit">
-        <p class="benefit__pain">Журнал уборки ведут на бумаге</p>
-        <p class="benefit__solution">Карточка журнала в проверке: фото журнала → AI заполняет чек-лист по сотруднику → задача с фото «после».</p>
-      </article>
-    </div>
-    <p class="note">AI не принимает решения за вас: черновик чек-листа и распознанные зоны журнала всегда проверяет и публикует человек, а ответ по OCR в проверке можно поправить вручную.</p>
-  </div>
-</section>
-
 <section class="section section--tint" id="checklist">
   <div class="container">
     <p class="eyebrow">Пример</p>
@@ -133,50 +98,6 @@
       <li class="check-item"><span class="check-item__zone">Документация</span><span class="check-item__text">Журнал уборки ведётся ежедневно, пропусков нет</span><span class="check-item__meta"><b>5 баллов</b><span class="tag">OCR</span><span class="tag">фото</span></span></li>
     </ul>
     <p class="caption">Порог прохождения — 85%. Если в проверке есть карточка журнала, AI заполняет пункты по фото за выбранный период; пропущенные даты дают замечание в журнале и не засчитывают проверку.</p>
-  </div>
-</section>
-
-<section class="section" id="pricing">
-  <div class="container">
-    <p class="eyebrow">Тарифы</p>
-    <h2>Прозрачная цена пилота</h2>
-    <p class="section__lead">14 дней бесплатно на любом тарифе. Цены — гипотеза для пилота.</p>
-    <div class="pricing-grid">
-      <article class="card price">
-        <h3>Старт</h3>
-        <p class="price__value">1 990 ₽<span>/мес.</span></p>
-        <ul class="price__list">
-          <li>До 3 объектов</li>
-          <li>5 пользователей</li>
-          <li>AI-шаблоны, проверки с фото, задачи, отчёты</li>
-        </ul>
-        <a class="btn btn--secondary btn--block" href="#lead" data-cta="pricing-start">Запустить бесплатный пилот</a>
-      </article>
-      <article class="card price price--featured">
-        <span class="price__badge">Хит</span>
-        <h3>Бизнес</h3>
-        <p class="price__value">3 990 ₽<span>/мес.</span></p>
-        <ul class="price__list">
-          <li>До 10 объектов</li>
-          <li>20 пользователей</li>
-          <li>Всё из «Старт»</li>
-          <li>AI-чек-лист по описанию или фото журнала, сводка и воронка</li>
-        </ul>
-        <a class="btn btn--block" href="#lead" data-cta="pricing-business">Запустить бесплатный пилот</a>
-      </article>
-      <article class="card price">
-        <h3>Сеть</h3>
-        <p class="price__value">6 990 ₽<span>/мес.</span></p>
-        <ul class="price__list">
-          <li>До 30 объектов</li>
-          <li>Пользователи без ограничений</li>
-          <li>Приоритетная поддержка</li>
-          <li>Для франшиз и крупных подрядчиков</li>
-        </ul>
-        <a class="btn btn--secondary btn--block" href="#lead" data-cta="pricing-network">Запустить бесплатный пилот</a>
-      </article>
-    </div>
-    <p class="caption caption--center">Один предотвращённый штраф или спорный акт окупает подписку на месяцы. Не уверены — начните с пилота: 14 дней, без оплаты и карты.</p>
   </div>
 </section>
 
@@ -221,19 +142,11 @@
   </div>
 </section>
 
-<section class="section cta-final">
-  <div class="container container--narrow cta-final__inner">
-    <h2>Наведите порядок в контроле качества за 14 дней</h2>
-    <p class="section__lead">Покажем продукт на вашем объекте, поможем собрать первый чек-лист и запустим пилот. Без оплаты и карты.</p>
-    <a class="btn btn--lg" href="#lead" data-cta="final">Запустить бесплатный пилот</a>
-  </div>
-</section>
-
 <section class="section section--tint" id="lead">
   <div class="container container--form">
-    <p class="eyebrow">Пилот</p>
-    <h2>Запустить бесплатный пилот</h2>
-    <p class="section__lead">Ответим в течение рабочего дня и договоримся о короткой демонстрации.</p>
+    <p class="eyebrow">Заявка</p>
+    <h2>Оставить заявку</h2>
+    <p class="section__lead">Ответим в течение рабочего дня и покажем продукт на вашем объекте.</p>
     <div class="card form-card">
       {% include "partials/lead_form.html" %}
     </div>
@@ -249,6 +162,6 @@
 </footer>
 
 <div class="sticky-cta">
-  <a class="btn btn--block" href="#lead" data-cta="sticky">Запустить бесплатный пилот</a>
+  <a class="btn btn--block" href="#lead" data-cta="sticky">Оставить заявку</a>
 </div>
 {% endblock %}
