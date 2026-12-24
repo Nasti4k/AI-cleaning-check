@@ -70,6 +70,32 @@ def _empty_row(index: int) -> dict:
     return _row_from_item(index, None)
 
 
+def _journal_row() -> dict:
+    return {
+        "index": 0,
+        "id": "",
+        "zone": "Журнал",
+        "text": "Журнал уборки",
+        "points": "1",
+        "required_photo": False,
+        "ai_check": AiCheck.JOURNAL,
+    }
+
+
+def _ensure_journal_first(rows: list[dict]) -> list[dict]:
+    """Гарантирует пункт журнала первым среди пунктов чек-листа."""
+    journal_rows = [
+        row for row in rows if row.get("ai_check") == AiCheck.JOURNAL and row.get("text")
+    ]
+    other_rows = [row for row in rows if row.get("ai_check") != AiCheck.JOURNAL]
+    if not journal_rows:
+        journal_rows = [_journal_row()]
+    ordered = [*journal_rows, *other_rows]
+    for index, row in enumerate(ordered):
+        row["index"] = index
+    return ordered
+
+
 def _extract_rows(form: FormData) -> list[dict]:
     indices: set[int] = set()
     for key in form.keys():
@@ -175,7 +201,7 @@ def template_new_page(request: Request, user: OpsUser):
         "app/template_form.html",
         {
             "template": None,
-            "rows": [_empty_row(0)],
+            "rows": _ensure_journal_first([_empty_row(0)]),
             "errors": [],
             "form": {"title": "", "description": ""},
             "editable": True,
@@ -195,7 +221,7 @@ async def template_create(
     require_csrf(request, str(form.get("csrf_token", "")))
     title = str(form.get("title", "")).strip()[:255]
     description = str(form.get("description", "")).strip()[:5000]
-    rows = _extract_rows(form)
+    rows = _ensure_journal_first(_extract_rows(form))
     errors = _validate_rows(rows)
     if not title:
         errors.insert(0, "Укажите название шаблона.")
@@ -205,7 +231,7 @@ async def template_create(
             "app/template_form.html",
             {
                 "template": None,
-                "rows": rows or [_empty_row(0)],
+                "rows": rows,
                 "errors": errors,
                 "form": {"title": title, "description": description},
                 "editable": True,
@@ -256,7 +282,7 @@ async def template_ai_draft(
                 "app/template_form.html",
                 {
                     "template": None,
-                    "rows": [_empty_row(0)],
+                    "rows": _ensure_journal_first([_empty_row(0)]),
                     "errors": ["Фото журнала больше 15 МБ — выберите другое."],
                     "form": {"title": "", "description": ""},
                     "editable": True,
@@ -271,7 +297,7 @@ async def template_ai_draft(
                 "app/template_form.html",
                 {
                     "template": None,
-                    "rows": [_empty_row(0)],
+                    "rows": _ensure_journal_first([_empty_row(0)]),
                     "errors": ["Файл журнала пустой — выберите другое фото."],
                     "form": {"title": "", "description": ""},
                     "editable": True,
@@ -289,7 +315,7 @@ async def template_ai_draft(
             "app/template_form.html",
             {
                 "template": None,
-                "rows": [_empty_row(0)],
+                "rows": _ensure_journal_first([_empty_row(0)]),
                 "errors": ["Опишите объект или приложите фото журнала уборки."],
                 "form": {"title": "", "description": ""},
                 "editable": True,
@@ -320,6 +346,7 @@ async def template_ai_draft(
         }
         for index, item in enumerate(draft.items)
     ]
+    rows = _ensure_journal_first(rows)
     if used_fallback:
         message = "AI не ответил — показан базовый черновик, проверьте и поправьте пункты."
     elif image_bytes is not None:
@@ -348,7 +375,15 @@ def template_edit_page(template_id: uuid.UUID, request: Request, user: OpsUser, 
     used = db.scalar(
         select(func.count()).select_from(Inspection).where(Inspection.template_id == template.id)
     )
-    rows = [_row_from_item(index, item) for index, item in enumerate(template.items)]
+    if editable:
+        rows = [_row_from_item(index, item) for index, item in enumerate(template.items)]
+        rows = _ensure_journal_first(rows)
+    else:
+        ordered_items = sorted(
+            template.items,
+            key=lambda item: (0 if item.ai_check == AiCheck.JOURNAL else 1, item.order_index),
+        )
+        rows = [_row_from_item(index, item) for index, item in enumerate(ordered_items)]
     rows.append(_empty_row(len(rows)))
     return render(
         request,
@@ -379,7 +414,7 @@ async def template_update(
     require_csrf(request, str(form.get("csrf_token", "")))
     title = str(form.get("title", "")).strip()[:255]
     description = str(form.get("description", "")).strip()[:5000]
-    rows = _extract_rows(form)
+    rows = _ensure_journal_first(_extract_rows(form))
     errors = _validate_rows(rows)
     if not title:
         errors.insert(0, "Укажите название шаблона.")
@@ -392,7 +427,7 @@ async def template_update(
             "app/template_form.html",
             {
                 "template": template,
-                "rows": rows or [_empty_row(0)],
+                "rows": rows,
                 "errors": errors,
                 "form": {"title": title, "description": description},
                 "editable": editable,

@@ -64,7 +64,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="field">
         <label for="after-photo">Сфотографируйте результат</label>
-        <input id="after-photo" name="photo" type="file" accept="image/*" capture="environment" class="file-input" required>
+        <input id="after-photo" name="photo" type="file" accept="image/*" class="file-input" required>
       </div>
       <button class="btn btn--lg btn--block" type="submit">Закрыть задачу</button>
       <p class="caption">Одно фото — задача закроется сразу.</p>
@@ -87,7 +87,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="field">
         <label for="after-photo">Фото «после» <span class="req" aria-hidden="true">*</span></label>
-        <input id="after-photo" name="photo" type="file" accept="image/*" capture="environment" class="file-input" required>
+        <input id="after-photo" name="photo" type="file" accept="image/*" class="file-input" required>
       </div>
       <div class="field">
         <label for="close-comment">Комментарий</label>

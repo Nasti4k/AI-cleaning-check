@@ -8,6 +8,7 @@
 
 {% block nav %}
 <a class="topbar__link" href="/login">Войти</a>
+<a class="topbar__link" href="/register">Регистрация</a>
 {% endblock %}
 
 {% block content %}
@@ -18,7 +19,7 @@
       <h1>Контроль качества уборки за 10 минут</h1>
       <p class="lead">AI-чек-лист, обход объекта с телефона с фото, задачи с фото «после» и отчёт заказчику одной ссылкой. Для клининговых компаний с 3–30 объектами.</p>
       <div class="hero__actions">
-        <a class="btn btn--lg" href="#lead" data-cta="hero">Оставить заявку</a>
+        <a class="btn btn--lg" href="/register">Зарегистрироваться</a>
       </div>
       <p class="caption">Работает в браузере телефона, настройка за вечер.</p>
     </div>
@@ -142,17 +143,6 @@
   </div>
 </section>
 
-<section class="section section--tint" id="lead">
-  <div class="container container--form">
-    <p class="eyebrow">Заявка</p>
-    <h2>Оставить заявку</h2>
-    <p class="section__lead">Ответим в течение рабочего дня и покажем продукт на вашем объекте.</p>
-    <div class="card form-card">
-      {% include "partials/lead_form.html" %}
-    </div>
-  </div>
-</section>
-
 <footer class="footer">
   <div class="container footer__inner">
     <span>© Аудит-Lite</span>
@@ -162,6 +152,6 @@
 </footer>
 
 <div class="sticky-cta">
-  <a class="btn btn--block" href="#lead" data-cta="sticky">Оставить заявку</a>
+  <a class="btn btn--block" href="/register">Зарегистрироваться</a>
 </div>
 {% endblock %}

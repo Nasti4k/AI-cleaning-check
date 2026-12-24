@@ -1577,30 +1577,23 @@ textarea[aria-invalid="true"] {
 }
 
 .task-rail {
-  display: flex;
+  display: grid;
   gap: 12px;
-  margin: 0 -16px;
-  padding: 2px 16px 14px;
+  margin: 0;
+  padding: 0;
   list-style: none;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scroll-padding: 0 16px;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-color: var(--border) transparent;
-  scrollbar-width: thin;
 }
 
 .task-rail > .task-card {
   display: flex;
-  flex: 0 0 min(82vw, 310px);
   flex-direction: column;
   gap: 10px;
-  min-height: 176px;
+  width: 100%;
+  min-height: 0;
   padding: 16px 16px 14px;
   border-top: 3px solid var(--text);
   background: var(--surface);
   box-shadow: none;
-  scroll-snap-align: start;
 }
 
 .task-rail > .task-card:has(.tag--done) {
@@ -1632,9 +1625,8 @@ textarea[aria-invalid="true"] {
 }
 
 .task-rail--worker > .task-card--worker {
-  flex: 0 0 min(70vw, 252px);
   gap: 8px;
-  min-height: 164px;
+  min-height: 0;
   padding: 14px;
 }
 
@@ -1683,7 +1675,7 @@ textarea[aria-invalid="true"] {
 }
 
 .task-card__delete {
-  margin: 0;
+  margin: auto 0 0;
 }
 
 .task-note {
@@ -1787,10 +1779,8 @@ textarea[aria-invalid="true"] {
   }
 
   .task-rail {
-    margin: 0 -24px;
-    padding-right: 24px;
-    padding-left: 24px;
-    scroll-padding: 0 24px;
+    margin: 0;
+    padding: 0;
   }
 }
 

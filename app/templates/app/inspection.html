@@ -37,35 +37,35 @@
     <img class="photo-preview" src="/app/photos/{{ photo.id }}" alt="Фото журнала">
     {% endif %}
 
+    {% if item.ai_data or photo %}
     <div class="ai-mini">
-      <p class="caption">Загрузите фото журнала — AI проверит записи за {{ inspection.period_days }} дн. до {{ inspection.inspection_date | date_ru }} и заполнит чек-лист: пункт станет «Да», если в журнале отмечено выполнение и сотрудник совпадает с ответственным ({{ assignee.name if assignee else '—' }}). Без фото заполните пункты вручную.</p>
       {% if item.ai_data %}
         {% if item.ai_data.get('error') %}
         <p class="inline-error">{{ item.ai_data.get('error') }}</p>
         {% elif item.ai_data.get('filled_total') is not none %}
-        <p class="{{ 'inline-warn' if item.answer_bool is false else 'inline-ok' }}">{{ item.comment }}</p>
-        {% if item.ai_data.get('journal_dates') %}
-        <p class="caption">Даты в журнале: {{ item.ai_data.get('journal_dates')|join(', ') }}</p>
+          {% set missing = item.ai_data.get('missing_dates') or [] %}
+          {% if missing %}
+          <p class="inline-warn">Пропуски: {{ missing | join(', ') }}</p>
+          {% else %}
+          <p class="inline-ok">Заполнено по журналу: {{ item.ai_data.get('filled_passed') }} из {{ item.ai_data.get('filled_total') }}</p>
+          {% endif %}
         {% endif %}
-        {% endif %}
-      {% endif %}
-      {% if photo %}
-      <form method="post" action="/app/inspections/{{ inspection.id }}/items/{{ item.id }}/ai">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button class="btn btn--secondary btn--sm btn--block" type="submit">{{ 'Распознать заново' if item.ai_data else 'Распознать журнал' }}</button>
-      </form>
+      {% elif photo %}
+      <p class="inline-ok">Фото загружено — нажмите «Распознать журнал».</p>
       {% endif %}
     </div>
+    {% endif %}
 
     <form class="check-form" method="post" enctype="multipart/form-data" action="/app/inspections/{{ inspection.id }}/items/{{ item.id }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="journal-photo-{{ item.id }}">Фото журнала</label>
+        <input id="journal-photo-{{ item.id }}" name="photo" type="file" accept="image/*" class="file-input">
+      </div>
+      <button class="btn btn--block" type="submit" name="recognize" value="1">{{ 'Распознать заново' if item.ai_data else 'Распознать журнал' }}</button>
       <div class="check-actions">
         <button class="choice {{ 'choice--no' if item.answer_bool is false }}" type="submit" name="answer" value="no">Нет</button>
         <button class="choice {{ 'choice--yes' if item.answer_bool is true }}" type="submit" name="answer" value="yes">Да</button>
-      </div>
-      <div class="field">
-        <label for="journal-photo-{{ item.id }}">Фото журнала</label>
-        <input id="journal-photo-{{ item.id }}" name="photo" type="file" accept="image/*" capture="environment" class="file-input" data-auto-upload>
       </div>
     </form>
   </li>
@@ -95,7 +95,7 @@
       <details class="check-more">
         <summary>{% if item.required_photo and not photo %}Нужно фото{% else %}Фото и комментарий{% endif %}</summary>
         <div class="field">
-          <input name="photo" type="file" accept="image/*" capture="environment" class="file-input" aria-label="Фото" data-auto-upload>
+          <input name="photo" type="file" accept="image/*" class="file-input" aria-label="Фото" data-auto-upload>
         </div>
         <div class="field">
           <input name="comment" type="text" maxlength="500" value="{{ item.comment or '' }}" placeholder="Комментарий" aria-label="Комментарий">
@@ -136,10 +136,12 @@
           event.preventDefault();
           return;
         }
-        if (submitButton) { submitButton.disabled = true; }
-        if (submitButton && (form.getAttribute("action") || "").endsWith("/ai")) {
-          submitButton.textContent = "Распознаю…";
+        if (submitButton) {
           submitButton.setAttribute("aria-busy", "true");
+          if (submitButton.name === "recognize" || (form.getAttribute("action") || "").endsWith("/ai")) {
+            submitButton.textContent = "Распознаю…";
+          }
+          window.setTimeout(function () { submitButton.disabled = true; }, 0);
         }
       });
     });

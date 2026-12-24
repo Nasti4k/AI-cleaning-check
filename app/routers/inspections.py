@@ -122,17 +122,11 @@ def _apply_journal_records(
     item.answer_bool = journal_ok
     item.passed = journal_ok
     if missing:
-        item.comment = (
-            "Замечание: нет записей за "
-            + ", ".join(missing)
-            + f". Заполнено по журналу: {evaluated['filled_passed']} "
-            f"из {evaluated['filled_total']} пунктов"
-        )[:2000]
+        item.comment = ("Пропуски: " + ", ".join(missing))[:2000]
     else:
         item.comment = (
-            f"Пропусков нет. Заполнено по журналу: {evaluated['filled_passed']} "
-            f"из {evaluated['filled_total']} пунктов"
-        )[:2000]
+            f"Заполнено по журналу: {evaluated['filled_passed']} из {evaluated['filled_total']}"
+        )
     if track:
         track_event(
             db,
@@ -423,6 +417,7 @@ async def inspection_item_update(
     db: Db,
     answer: str = Form(""),
     comment: str = Form(""),
+    recognize: str = Form(""),
     photo: UploadFile | None = None,
     csrf_token: str = Form(""),
 ):
@@ -432,6 +427,7 @@ async def inspection_item_update(
         return RedirectResponse(url=f"/app/inspections/{inspection.id}/result", status_code=303)
     item = _get_item(inspection, item_id)
     back_url = f"/app/inspections/{inspection.id}#item-{item.id}"
+    recognize_requested = recognize.strip().lower() in {"1", "true", "yes", "on"}
 
     journal_uploaded = False
     if photo is not None and photo.filename:
@@ -475,7 +471,14 @@ async def inspection_item_update(
         item.comment = comment.strip()[:2000] or None
     elif comment.strip():
         item.comment = comment.strip()[:2000]
-    if journal_uploaded:
+    if item.ai_check == AiCheck.JOURNAL and (journal_uploaded or recognize_requested):
+        has_photo = db.scalar(select(Photo).where(Photo.inspection_item_id == item.id))
+        if has_photo is None:
+            message = "Сначала загрузите фото журнала."
+            return RedirectResponse(
+                url=f"/app/inspections/{inspection.id}?error={quote(message)}#item-{item.id}",
+                status_code=303,
+            )
         await run_in_threadpool(_recognize_and_apply_journal, db, user, inspection, item)
     else:
         db.commit()
