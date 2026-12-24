@@ -44,7 +44,11 @@
       Открытых задач: <b>{{ row.open_count }}</b>{% if row.overdue_count %}, просрочено: <b class="no">{{ row.overdue_count }}</b>{% endif %}
     </p>
     <div class="object-card__actions">
-      <a class="btn btn--secondary" href="/app/inspections/new?point_id={{ row.point.id }}">Новая проверка</a>
+      {% if row.latest %}
+      <a class="btn btn--sm" href="/app/inspections/{{ row.latest.id }}/result">Результат проверки</a>
+      <a class="btn btn--secondary btn--sm" href="/r/{{ row.latest.public_token }}" target="_blank" rel="noopener">Публичный отчёт</a>
+      {% endif %}
+      <a class="btn btn--secondary btn--sm" href="/app/inspections/new?point_id={{ row.point.id }}">Новая проверка</a>
     </div>
   </li>
   {% endfor %}

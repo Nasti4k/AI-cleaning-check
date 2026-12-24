@@ -1,0 +1,56 @@
+{% extends "app/base.html" %}
+
+{% block title %}Проверки — Аудит-Lite Клининг{% endblock %}
+{% block meta_description %}Сохранённые проверки объектов: дата, балл, результат и публичный отчёт.{% endblock %}
+
+{% block content %}
+<div class="app-head">
+  <div>
+    <p class="eyebrow">{{ user.workspace.name }}</p>
+    <h1>Проверки</h1>
+  </div>
+  <p class="user-line">{{ user.name }}, {{ role_label(user.role) }}</p>
+</div>
+
+<div class="app-actions">
+  <a class="btn" href="/app/inspections/new">Новая проверка</a>
+</div>
+
+{% if inspections %}
+<ul class="card-list">
+  {% for inspection in inspections %}
+  <li class="card object-card">
+    <div class="object-card__head">
+      <div>
+        <h2>{{ point_names.get(inspection.point_id, 'Объект') }}</h2>
+        <p class="muted">{{ template_names.get(inspection.template_id, 'Чек-лист') }}</p>
+      </div>
+      <div class="score">
+        <span class="score__value {{ 'score--ok' if inspection.passed else 'score--bad' }}">{{ inspection.score_percent }}%</span>
+        <span class="score__label">{{ 'Пройдена' if inspection.passed else 'Не пройдена' }}</span>
+      </div>
+    </div>
+    <p class="object-card__meta">
+      Дата: {{ inspection.completed_at | msk }}
+      {% if inspection.critical_failed %}, есть провал критичного пункта{% endif %}
+    </p>
+    <p class="object-card__meta">
+      Проверяющий: {{ inspector_names.get(inspection.inspector_id, '—') }}, баллов: {{ inspection.earned_points }} из {{ inspection.max_points }}
+    </p>
+    <div class="object-card__actions">
+      <a class="btn btn--sm" href="/app/inspections/{{ inspection.id }}/result">Результат проверки</a>
+      <a class="btn btn--secondary btn--sm" href="/r/{{ inspection.public_token }}" target="_blank" rel="noopener">Публичный отчёт</a>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="card empty-state">
+  <h2>Сохранённых проверок пока нет</h2>
+  <p class="muted">Завершите первую проверку — она появится здесь вместе со ссылкой на отчёт.</p>
+  <div class="empty-state__actions">
+    <a class="btn" href="/app/inspections/new">Новая проверка</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

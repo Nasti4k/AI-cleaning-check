@@ -30,12 +30,16 @@ def test_public_report_shows_inspection_photos_and_tasks(client: TestClient, db_
     assert "Проверка не пройдена" in html
     assert "Критичные пункты" in html
     assert "Все пункты проверки" in html
-    assert "Журнал уборки ведётся ежедневно" in html
+    assert 'class="report-sheet"' in html
+    assert "report-row--critical" in html
+    assert "report-photo" in html
+    assert "График уборки и инструкции доступны сотрудникам" in html
     assert "На полке микроволновки жирные пятна" in html
     assert "Задачи по нарушениям" in html
     assert "Мария" in html
     assert f'src="/r/{token}/photos/' in html
     assert "window.print()" in html
+    assert "result-item" not in html
 
     db_session.expire_all()
     event = db_session.scalar(select(Event).where(Event.name == "report_viewed"))
@@ -79,6 +83,59 @@ def test_report_link_on_inspection_result(client: TestClient, db_session):
     assert page.status_code == 200
     assert f'href="/r/{inspection.public_token}"' in page.text
     assert "Публичный отчёт" in page.text
+
+
+def test_saved_inspections_available_from_dashboard_and_history(client: TestClient, db_session):
+    inspection = _submitted_inspection(db_session)
+    assert client.post(
+        "/login",
+        data={"email": "owner@demo.local", "password": "demo12345"},
+        follow_redirects=False,
+    ).status_code == 303
+
+    dashboard = client.get("/app")
+    assert dashboard.status_code == 200
+    assert f'href="/app/inspections/{inspection.id}/result"' in dashboard.text
+    assert f'href="/r/{inspection.public_token}"' in dashboard.text
+    assert 'href="/app/inspections"' in dashboard.text
+
+    history = client.get("/app/inspections")
+    assert history.status_code == 200
+    assert "БЦ «Север»" in history.text
+    assert "76%" in history.text
+    assert f'href="/app/inspections/{inspection.id}/result"' in history.text
+    assert f'href="/r/{inspection.public_token}"' in history.text
+    assert "Публичный отчёт" in history.text
+
+    result = client.get(f"/app/inspections/{inspection.id}/result")
+    assert result.status_code == 200
+    assert "Публичный отчёт" in result.text
+
+
+def test_inspection_history_scoped_to_workspace_and_ops_roles(client: TestClient, db_session):
+    inspection = _submitted_inspection(db_session)
+    assert client.post(
+        "/register",
+        data={
+            "company": "Другая компания",
+            "name": "Другой владелец",
+            "email": "other@example.com",
+            "password": "secret123",
+        },
+        follow_redirects=False,
+    ).status_code == 303
+    other_history = client.get("/app/inspections")
+    assert other_history.status_code == 200
+    assert f"/app/inspections/{inspection.id}/result" not in other_history.text
+    assert f"/r/{inspection.public_token}" not in other_history.text
+
+    client.cookies.clear()
+    assert client.post(
+        "/login",
+        data={"email": "worker@demo.local", "password": "demo12345"},
+        follow_redirects=False,
+    ).status_code == 303
+    assert client.get("/app/inspections").status_code == 403
 
 
 def test_public_report_rejects_unknown_draft_and_foreign_photos(client: TestClient, db_session):
