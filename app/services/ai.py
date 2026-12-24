@@ -1,11 +1,10 @@
-"""Вызовы vision-LLM (OpenAI-совместимый API, Yandex AI Studio): OCR журнала уборки."""
+"""AI-вызовы (OpenAI-совместимый API, Yandex AI Studio): OCR журнала → черновик чек-листа."""
 
 import base64
 import json
 import re
 import time
 from decimal import Decimal
-from typing import Literal
 
 import httpx
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -32,40 +31,34 @@ TEMPLATE_PROMPT = (
     "коммерческого объекта (БЦ, офис, ТЦ) по описанию пользователя. Верни строго JSON:\n"
     '{"title": "название", "description": "одно предложение", "items": ['
     '{"zone": "зона", "text": "проверяемая формулировка", "points": 5, '
-    '"required_photo": false, "critical": false, "ai_check": "none"}]}\n'
+    '"required_photo": false, "critical": false}]}\n'
     "Правила:\n"
     "- конкретные проверяемые формулировки на русском; не придумывай другие объекты "
     "(квартиры, магазины), если их нет в описании;\n"
     "- points — целое от 1 до 10, сумма баллов около 100;\n"
     "- required_photo true не более чем у 3 пунктов, critical true не более чем у 3;\n"
-    "- ai_check = \"journal\" ровно у одного пункта — про журнал уборки: "
-    "текст «Журнал уборки ведётся ежедневно, пропусков нет», required_photo true; "
-    "у всех остальных пунктов ai_check = \"none\";\n"
     "- если переданы зоны из журнала: зоны уже объединены по всем датам; сделай "
     "ровно по одному пункту на каждую уникальную зону строго из списка (название зоны — "
-    "как в списке), НЕ добавляй другие зоны, НЕ повторяй одну зону в разных пунктах и "
-    "НЕ создавай отдельные пункты по датам; плюс один пункт про журнал;\n"
+    "как в списке), НЕ добавляй другие зоны, НЕ повторяй одну зону в разных пунктах "
+    "и НЕ создавай отдельный пункт про журнал;\n"
     "- если зоны из журнала не переданы: от 8 до 12 пунктов, покрой основные зоны объекта."
 )
 
-STANDARD_JOURNAL_TEXT = "Журнал уборки ведётся ежедневно, пропусков нет"
-
 FALLBACK_RAW_ITEMS = (
     ("Входная группа", "Коврики и напольное покрытие чистые, без грязи и песка",
-     5, False, False, "none"),
+     5, False, False),
     ("Входная группа", "Стеклянные двери и ручки без отпечатков и разводов",
-     5, False, False, "none"),
+     5, False, False),
     ("Санузлы", "Унитазы, раковины и смесители чистые, без налёта и запаха",
-     10, False, True, "none"),
+     10, False, True),
     ("Санузлы", "Расходники (мыло, бумага, полотенца) восполнены",
-     5, False, False, "none"),
+     5, False, False),
     ("Кухня", "Столешницы и раковины чистые, без крошек и жира",
-     8, False, True, "none"),
+     8, False, True),
     ("Кабинеты и коридоры", "Полы вымыты, плинтусы и углы без пыли",
-     8, False, False, "none"),
+     8, False, False),
     ("Кабинеты и коридоры", "Мусорные корзины пусты, пакеты заменены",
-     4, False, False, "none"),
-    ("Документация", STANDARD_JOURNAL_TEXT, 10, True, False, "journal"),
+     4, False, False),
 )
 
 
@@ -75,7 +68,6 @@ class TemplateDraftItemOut(BaseModel):
     points: int = Field(ge=1, le=10)
     required_photo: bool = False
     critical: bool = False
-    ai_check: Literal["none", "journal", "expiry"] = "none"
 
     @field_validator("points", mode="before")
     @classmethod
@@ -101,17 +93,31 @@ def _fallback_items() -> list[TemplateDraftItemOut]:
             points=points,
             required_photo=required_photo,
             critical=critical,
-            ai_check=ai_check,
         )
-        for zone, text, points, required_photo, critical, ai_check in FALLBACK_RAW_ITEMS
+        for zone, text, points, required_photo, critical in FALLBACK_RAW_ITEMS
     ]
 
 
-def _fallback_template_draft(description: str) -> TemplateDraftOut:
+def _fallback_template_draft(
+    description: str,
+    *,
+    zones: list[str] | None = None,
+) -> TemplateDraftOut:
+    if zones:
+        items = [
+            TemplateDraftItemOut(
+                zone=zone,
+                text=f"Зона «{zone}» чистая, замечаний нет",
+                points=5,
+            )
+            for zone in zones[:19]
+        ]
+    else:
+        items = _fallback_items()
     return TemplateDraftOut(
         title="Черновик чек-листа уборки",
         description=description[:2000],
-        items=_fallback_items(),
+        items=items,
     )
 
 
@@ -124,29 +130,8 @@ def _normalize_template_draft(
     *,
     zones: list[str] | None = None,
 ) -> TemplateDraftOut:
-    """Оставляет один журнальный пункт, убирает дубли зон и держит 5–20 пунктов."""
-    journal: TemplateDraftItemOut | None = None
-    others: list[TemplateDraftItemOut] = []
-    for item in draft.items:
-        item = item.model_copy()
-        item.ai_check = "none"
-        if journal is None and "журнал" in item.text.lower():
-            journal = item
-        else:
-            others.append(item)
-
-    if journal is None:
-        journal = TemplateDraftItemOut(
-            zone="Документация",
-            text=STANDARD_JOURNAL_TEXT,
-            points=5,
-            required_photo=True,
-            critical=False,
-        )
-    journal.zone = journal.zone or "Документация"
-    journal.text = STANDARD_JOURNAL_TEXT
-    journal.ai_check = "journal"
-    journal.required_photo = True
+    """Оставляет один пункт на уникальную зону из журнала и держит 5–20 пунктов."""
+    items = [item.model_copy() for item in draft.items]
 
     if zones:
         zone_names: dict[str, str] = {}
@@ -156,7 +141,7 @@ def _normalize_template_draft(
                 zone_names[key] = zone
         seen: set[str] = set()
         unique_items: list[TemplateDraftItemOut] = []
-        for item in others:
+        for item in items:
             key = _zone_key(item.zone)
             if key not in zone_names or key in seen:
                 continue
@@ -173,32 +158,35 @@ def _normalize_template_draft(
                     )
                 )
                 seen.add(key)
-        others = unique_items[:19]
-    else:
-        used_zones = {_zone_key(item.zone) for item in others if _zone_key(item.zone)}
-        for fallback_item in _fallback_items():
-            if len(others) >= 4:
-                break
-            if fallback_item.ai_check == "journal":
-                continue
-            key = _zone_key(fallback_item.zone)
-            if key in used_zones:
-                continue
-            others.append(fallback_item)
-            used_zones.add(key)
-        while len(others) < 4:
-            number = len(others) + 1
-            others.append(
-                TemplateDraftItemOut(
-                    zone="Проверка",
-                    text=f"Проверить чистоту, пункт {number}",
-                    points=5,
-                )
+        return TemplateDraftOut(
+            title=draft.title,
+            description=draft.description,
+            items=unique_items[:19],
+        )
+
+    others = items[:20]
+    used_zones = {_zone_key(item.zone) for item in others if _zone_key(item.zone)}
+    for fallback_item in _fallback_items():
+        if len(others) >= 5:
+            break
+        key = _zone_key(fallback_item.zone)
+        if key in used_zones:
+            continue
+        others.append(fallback_item)
+        used_zones.add(key)
+    while len(others) < 5:
+        number = len(others) + 1
+        others.append(
+            TemplateDraftItemOut(
+                zone="Проверка",
+                text=f"Проверить чистоту, пункт {number}",
+                points=5,
             )
+        )
     return TemplateDraftOut(
         title=draft.title,
         description=draft.description,
-        items=[*others[:19], journal],
+        items=others[:20],
     )
 
 
@@ -473,8 +461,9 @@ def draft_template(
     image_bytes: bytes | None = None,
     mime: str = "image/jpeg",
 ) -> tuple[TemplateDraftOut, bool]:
-    """AI-черновик шаблона по описанию; при наличии фото журнала учитывает его зоны.
+    """AI-черновик шаблона по описанию и/или зонам из фото журнала уборки.
 
+    Фото журнала распознаётся vision-LLM, уникальные зоны становятся пунктами.
     Возвращает (черновик, использован_ли_fallback). Ошибки AI не ломают форму:
     после ретрая отдаётся базовый черновик, ошибка пишется в ai_runs.
     """
@@ -519,9 +508,13 @@ def draft_template(
             status=AiRunStatus.ERROR,
             error=message,
         )
-        return _fallback_template_draft(description), True
+        return _fallback_template_draft(description, zones=zones), True
 
-    user_text = f"Описание объекта или ниши: {description}"
+    user_text = (
+        f"Описание объекта или ниши: {description}"
+        if description
+        else "Описание объекта не указано — ориентируйся на зоны из журнала."
+    )
     if zones:
         lines = []
         if journal_dates:
@@ -622,4 +615,4 @@ def draft_template(
         error=last_error,
         raw={"error": last_error},
     )
-    return _fallback_template_draft(description), True
+    return _fallback_template_draft(description, zones=zones), True

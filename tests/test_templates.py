@@ -39,7 +39,7 @@ def test_template_create_update_and_publish(client: TestClient, db_session):
             "item-0-zone": "Полы",
             "item-0-text": "Полы чистые",
             "item-0-points": "5",
-            "item-0-ai_check": "none",
+            "item-0-ai_check": "journal",
         },
         follow_redirects=False,
     )
@@ -53,6 +53,7 @@ def test_template_create_update_and_publish(client: TestClient, db_session):
     assert template is not None
     assert template.status == TemplateStatus.DRAFT
     assert len(template.items) == 1
+    assert template.items[0].ai_check == "none"
     assert (
         db_session.scalar(
             select(func.count()).select_from(Event).where(Event.name == "template_created")
@@ -72,12 +73,10 @@ def test_template_create_update_and_publish(client: TestClient, db_session):
             "item-0-text": "Полы чистые и сухие",
             "item-0-points": "6",
             "item-0-critical": "1",
-            "item-0-ai_check": "none",
             "item-1-id": "",
             "item-1-zone": "Кухня",
             "item-1-text": "Столешницы чистые",
             "item-1-points": "4",
-            "item-1-ai_check": "none",
         },
         follow_redirects=False,
     )
@@ -164,6 +163,8 @@ def test_ai_draft_prefills_template_form(client: TestClient, db_session, monkeyp
     page = client.get("/app/templates/new")
     assert page.status_code == 200
     assert "AI-черновик" in page.text
+    assert "OCR журнала" not in page.text
+    assert 'name="item-0-ai_check"' not in page.text
     draft = TemplateDraftOut(
         title="AI-шаблон уборки БЦ",
         description="Черновик по описанию",
@@ -172,13 +173,6 @@ def test_ai_draft_prefills_template_form(client: TestClient, db_session, monkeyp
             TemplateDraftItemOut(zone="Вход", text="Пункт из AI 2", points=5),
             TemplateDraftItemOut(zone="Санузлы", text="Пункт из AI 3", points=10, critical=True),
             TemplateDraftItemOut(zone="Кухня", text="Пункт из AI 4", points=8),
-            TemplateDraftItemOut(
-                zone="Документация",
-                text="Журнал уборки ведётся ежедневно, пропусков нет",
-                points=10,
-                required_photo=True,
-                ai_check="journal",
-            ),
         ],
     )
     called: dict = {}
@@ -202,5 +196,69 @@ def test_ai_draft_prefills_template_form(client: TestClient, db_session, monkeyp
     assert "AI-черновик готов" in response.text
     assert "AI-шаблон уборки БЦ" in response.text
     assert "Пункт из AI 1" in response.text
-    assert "Пункт из AI 5" not in response.text
+    assert "Пункт из AI 4" in response.text
     assert response.text.count('name="item-') >= 5
+
+
+def test_ai_draft_from_journal_photo_without_description(
+    client: TestClient, db_session, monkeypatch
+):
+    assert seed_demo(db_session) is True
+    owner = db_session.scalar(select(User).where(User.email == "owner@demo.local"))
+    assert client.post(
+        "/login",
+        data={"email": owner.email, "password": "demo12345"},
+        follow_redirects=False,
+    ).status_code == 303
+
+    page = client.get("/app/templates/new")
+    assert page.status_code == 200
+    draft = TemplateDraftOut(
+        title="Уборка по журналу",
+        description="",
+        items=[
+            TemplateDraftItemOut(zone="Санузлы", text="Зона «Санузлы» чистая", points=5),
+            TemplateDraftItemOut(zone="Кухня", text="Зона «Кухня» чистая", points=5),
+        ],
+    )
+    called: dict = {}
+
+    def fake_draft_template(db, *, workspace_id, description, image_bytes=None, mime="image/jpeg"):
+        called["description"] = description
+        called["image_bytes"] = image_bytes
+        called["mime"] = mime
+        return draft, False
+
+    monkeypatch.setattr(templates_router.ai, "draft_template", fake_draft_template)
+    response = client.post(
+        "/app/templates/ai-draft",
+        data={"csrf_token": _csrf(page.text), "ai_description": ""},
+        files={"ai_journal": ("journal.jpg", b"journal-image", "image/jpeg")},
+    )
+    assert response.status_code == 200
+    assert called == {
+        "description": "",
+        "image_bytes": b"journal-image",
+        "mime": "image/jpeg",
+    }
+    assert "AI распознал журнал" in response.text
+    assert "Уборка по журналу" in response.text
+    assert "Зона «Санузлы» чистая" in response.text
+    assert 'name="item-0-ai_check"' not in response.text
+
+
+def test_ai_draft_requires_description_or_journal(client: TestClient, db_session):
+    assert seed_demo(db_session) is True
+    owner = db_session.scalar(select(User).where(User.email == "owner@demo.local"))
+    assert client.post(
+        "/login",
+        data={"email": owner.email, "password": "demo12345"},
+        follow_redirects=False,
+    ).status_code == 303
+    page = client.get("/app/templates/new")
+    response = client.post(
+        "/app/templates/ai-draft",
+        data={"csrf_token": _csrf(page.text), "ai_description": ""},
+    )
+    assert response.status_code == 400
+    assert "Опишите объект или приложите фото журнала уборки." in response.text

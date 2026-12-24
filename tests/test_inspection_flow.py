@@ -1,18 +1,14 @@
 import re
 import uuid
-from datetime import timedelta
 from io import BytesIO
 
 from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import func, select
 
-from app.enums import AiCheck, InspectionStatus, PhotoKind, TaskStatus
+from app.enums import InspectionStatus, TaskStatus
 from app.models import Event, Inspection, InspectionItem, Photo, Point, Task, Template, User
 from app.seed import seed_demo
-from app.services import ai
-from app.services.ocr_parsers import today_msk
-from app.services.storage import save_image
 
 
 def _csrf(html: str) -> str:
@@ -27,7 +23,7 @@ def _image_bytes(color: str = "#cfd8dc") -> bytes:
     return buffer.getvalue()
 
 
-def test_ocr_journal_apply_submit_and_task_close(client: TestClient, db_session, monkeypatch):
+def test_inspection_checklist_submit_tasks_and_worker_close(client: TestClient, db_session):
     assert seed_demo(db_session) is True
     owner = db_session.scalar(select(User).where(User.email == "owner@demo.local"))
     worker = db_session.scalar(select(User).where(User.email == "worker@demo.local"))
@@ -61,95 +57,44 @@ def test_ocr_journal_apply_submit_and_task_close(client: TestClient, db_session,
 
     page = client.get(location)
     assert page.status_code == 200
+    assert "Распознать журнал" not in page.text
+    assert "OCR" not in page.text
     db_session.expire_all()
     inspection = db_session.get(Inspection, inspection_id)
-    journal = next(item for item in inspection.items if item.ai_check == AiCheck.JOURNAL)
-
-    today = today_msk()
-    missing_day = today - timedelta(days=3)
-    fake_records = [
-        {
-            "date": (today - timedelta(days=offset)).isoformat(),
-            "employee": "Мария",
-            "zone": "Входная группа",
-        }
-        for offset in range(7)
-        if offset != 3
-    ]
-
-    def fake_recognize(db, *, workspace_id, image_bytes, mime="image/jpeg"):
-        assert image_bytes
-        return fake_records
-
-    monkeypatch.setattr(ai, "recognize_journal", fake_recognize)
+    items = list(inspection.items)
+    document_item = next(item for item in items if "График уборки" in item.text)
+    kitchen_item = next(item for item in items if "Бытовая техника" in item.text)
+    document_item_id = document_item.id
+    assert all(item.ai_check == "none" for item in items)
 
     csrf = _csrf(page.text)
-    upload = client.post(
-        f"{location}/items/{journal.id}",
-        data={"csrf_token": csrf, "answer": "", "comment": ""},
-        files={"photo": ("journal.jpg", _image_bytes(), "image/jpeg")},
-        follow_redirects=False,
-    )
-    assert upload.status_code == 303
+    for item in items:
+        data = {"csrf_token": csrf, "answer": "yes", "comment": ""}
+        files = None
+        if item.id == document_item_id:
+            data = {"csrf_token": csrf, "answer": "no", "comment": "Нет графика на стенде"}
+            files = {"photo": ("before.jpg", _image_bytes(), "image/jpeg")}
+        elif item.id == kitchen_item.id:
+            data = {
+                "csrf_token": csrf,
+                "answer": "no",
+                "comment": "Жирные пятна на полке микроволновки",
+            }
+        saved = client.post(
+            f"{location}/items/{item.id}",
+            data=data,
+            files=files,
+            follow_redirects=False,
+        )
+        assert saved.status_code == 303
+
     db_session.expire_all()
-    journal = db_session.get(InspectionItem, journal.id)
-    assert db_session.scalar(select(Photo).where(Photo.inspection_item_id == journal.id))
-
-    response = client.post(
-        f"{location}/items/{journal.id}/ai",
-        data={"csrf_token": csrf},
-        follow_redirects=False,
+    document_item = db_session.get(InspectionItem, document_item_id)
+    assert db_session.scalar(
+        select(Photo).where(Photo.inspection_item_id == document_item_id)
     )
-    assert response.status_code == 303
-    db_session.expire_all()
-    journal = db_session.get(InspectionItem, journal.id)
-    assert journal.ai_data["missing_dates"] == [missing_day.isoformat()]
-    assert journal.ai_confirmed is False
-    assert journal.answer_bool is None
-
-    page = client.get(location)
-    assert "Пропущены записи" in page.text
-    assert missing_day.isoformat() in page.text
-
-    response = client.post(
-        f"{location}/items/{journal.id}/ai/apply",
-        data={"csrf_token": csrf},
-        follow_redirects=False,
-    )
-    assert response.status_code == 303
-    db_session.expire_all()
-    journal = db_session.get(InspectionItem, journal.id)
-    assert journal.answer_bool is False
-    assert journal.passed is False
-    assert journal.ai_confirmed is True
-    assert "Пропущены записи" in journal.comment
-    ocr_events = db_session.scalar(
-        select(func.count()).select_from(Event).where(Event.name == "ocr_applied")
-    )
-    assert ocr_events == 1
-
-    inspection = db_session.get(Inspection, inspection_id)
-    for item in inspection.items:
-        if item.id == journal.id:
-            continue
-        item.answer_bool = True
-        item.passed = True
-        if item.required_photo:
-            saved = save_image(_image_bytes("#e8f0e8"), owner.workspace_id)
-            db_session.add(
-                Photo(
-                    workspace_id=owner.workspace_id,
-                    inspection_item_id=item.id,
-                    kind=PhotoKind.EVIDENCE,
-                    storage_key=saved.storage_key,
-                    thumb_key=saved.thumb_key,
-                    mime=saved.mime,
-                    size=saved.size,
-                    width=saved.width,
-                    height=saved.height,
-                )
-            )
-    db_session.commit()
+    assert document_item.answer_bool is False
+    assert document_item.passed is False
 
     page = client.get(location)
     response = client.post(
@@ -163,26 +108,31 @@ def test_ocr_journal_apply_submit_and_task_close(client: TestClient, db_session,
     db_session.expire_all()
     inspection = db_session.get(Inspection, inspection_id)
     assert inspection.status == InspectionStatus.SUBMITTED
-    assert inspection.score_percent == 88
+    assert inspection.score_percent == 76
     assert inspection.critical_failed is True
     assert inspection.passed is False
 
-    task = db_session.scalar(select(Task).where(Task.inspection_id == inspection.id))
-    assert task is not None
-    assert task.status == TaskStatus.OPEN
-    assert task.assignee_id == worker.id
-    assert task.title.startswith("Устранить: Журнал уборки")
-    assert task.due_at is not None
+    tasks = db_session.scalars(
+        select(Task).where(Task.inspection_id == inspection.id).order_by(Task.title)
+    ).all()
+    assert len(tasks) == 2
+    assert all(task.status == TaskStatus.OPEN for task in tasks)
+    assert all(task.assignee_id == worker.id for task in tasks)
+    document_task = next(task for task in tasks if "График уборки" in task.title)
+    kitchen_task = next(task for task in tasks if "Бытовая техника" in task.title)
+    assert document_task.before_photo_id is not None
+    assert document_task.due_at is not None
     event_counts = dict(
         db_session.execute(select(Event.name, func.count()).group_by(Event.name)).all()
     )
     assert event_counts["inspection_completed"] == 1
-    assert event_counts["task_created"] == 1
+    assert event_counts["task_created"] == 2
 
     result_page = client.get(result_location)
     assert result_page.status_code == 200
-    assert "88%" in result_page.text
+    assert "76%" in result_page.text
     assert "Проверка не пройдена" in result_page.text
+    assert f'href="/r/{inspection.public_token}"' in result_page.text
 
     client.cookies.clear()
     assert client.post(
@@ -191,57 +141,57 @@ def test_ocr_journal_apply_submit_and_task_close(client: TestClient, db_session,
         follow_redirects=False,
     ).status_code == 303
     tasks_page = client.get("/app/tasks")
-    assert "Журнал уборки ведётся ежедневно" in tasks_page.text
+    assert "Бытовая техника (микроволновка, холодильник) чистая" in tasks_page.text
     assert "Устранить:" not in tasks_page.text
 
-    detail = client.get(f"/app/tasks/{task.id}")
+    detail = client.get(f"/app/tasks/{kitchen_task.id}")
     assert detail.status_code == 200
     task_csrf = _csrf(detail.text)
     assert client.post(
-        f"/app/tasks/{task.id}/start",
+        f"/app/tasks/{kitchen_task.id}/start",
         data={"csrf_token": task_csrf},
         follow_redirects=False,
     ).status_code == 303
     db_session.expire_all()
-    task = db_session.get(Task, task.id)
-    assert task.status == TaskStatus.IN_PROGRESS
+    kitchen_task = db_session.get(Task, kitchen_task.id)
+    assert kitchen_task.status == TaskStatus.IN_PROGRESS
 
     no_photo = client.post(
-        f"/app/tasks/{task.id}/close",
+        f"/app/tasks/{kitchen_task.id}/close",
         data={"csrf_token": task_csrf, "comment": "готово"},
         follow_redirects=False,
     )
     assert no_photo.status_code == 303
     assert "error=" in no_photo.headers["location"]
     db_session.expire_all()
-    task = db_session.get(Task, task.id)
-    assert task.status == TaskStatus.IN_PROGRESS
-    assert task.after_photo_id is None
+    kitchen_task = db_session.get(Task, kitchen_task.id)
+    assert kitchen_task.status == TaskStatus.IN_PROGRESS
+    assert kitchen_task.after_photo_id is None
 
     closed = client.post(
-        f"/app/tasks/{task.id}/close",
-        data={"csrf_token": task_csrf, "comment": "Журнал восстановлен"},
+        f"/app/tasks/{kitchen_task.id}/close",
+        data={"csrf_token": task_csrf, "comment": "Микроволновка вымыта"},
         files={"photo": ("after.jpg", _image_bytes("#e4f2e8"), "image/jpeg")},
         follow_redirects=False,
     )
     assert closed.status_code == 303
     assert "error" not in closed.headers["location"]
     db_session.expire_all()
-    task = db_session.get(Task, task.id)
-    assert task.status == TaskStatus.CLOSED
-    assert task.after_photo_id is not None
-    assert task.closed_at is not None
-    assert task.closed_by == worker.id
+    kitchen_task = db_session.get(Task, kitchen_task.id)
+    assert kitchen_task.status == TaskStatus.CLOSED
+    assert kitchen_task.after_photo_id is not None
+    assert kitchen_task.closed_at is not None
+    assert kitchen_task.closed_by == worker.id
     closed_events = db_session.scalar(
         select(func.count()).select_from(Event).where(Event.name == "task_closed")
     )
     assert closed_events == 1
-    photo_response = client.get(f"/app/photos/{task.after_photo_id}")
+    photo_response = client.get(f"/app/photos/{kitchen_task.after_photo_id}")
     assert photo_response.status_code == 200
     assert photo_response.headers["content-type"].startswith("image/jpeg")
 
     reopen = client.post(
-        f"/app/tasks/{task.id}/reopen",
+        f"/app/tasks/{kitchen_task.id}/reopen",
         data={"csrf_token": task_csrf},
         follow_redirects=False,
     )

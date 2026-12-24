@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -6,9 +6,9 @@ from fastapi import Request
 from fastapi.templating import Jinja2Templates
 
 from app.config import get_settings
-from app.services.ocr_parsers import MSK
 
 BASE_DIR = Path(__file__).resolve().parent
+MSK = timezone(timedelta(hours=3))
 
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 

@@ -1,7 +1,7 @@
 {% extends "app/base.html" %}
 
 {% block title %}{{ 'Новый шаблон' if not template else 'Шаблон' }} — Аудит-Lite Клининг{% endblock %}
-{% block meta_description %}Редактор шаблона чек-листа: зоны, пункты, баллы, критические пункты и OCR журнала.{% endblock %}
+{% block meta_description %}Редактор шаблона чек-листа: зоны, пункты, баллы и критические пункты.{% endblock %}
 
 {% block content %}
 <div class="app-head">
@@ -29,16 +29,17 @@
 {% if not template %}
 <div class="card ai-draft-box">
   <h2>AI-черновик</h2>
-  <p class="caption">Опишите объект и при желании приложите фото журнала уборки — AI соберёт черновик чек-листа, а вы его поправите.</p>
+  <p class="caption">Приложите фото журнала уборки — AI распознает зоны и соберёт черновик чек-листа. Описание объекта можно добавить или указать вместо фото.</p>
   <form class="lead-form" method="post" action="/app/templates/ai-draft" enctype="multipart/form-data" id="ai-draft-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="field">
-      <label for="ai-description">Описание объекта или ниши</label>
-      <textarea id="ai-description" name="ai_description" rows="2" maxlength="1000" placeholder="Ежедневная уборка бизнес-центра: санузлы, кухня, входная группа, лестницы, кабинеты">{{ ai_description|default('') }}</textarea>
+      <label for="ai-journal">Фото журнала уборки</label>
+      <input id="ai-journal" name="ai_journal" type="file" accept="image/*" capture="environment" class="file-input">
     </div>
     <div class="field">
-      <label for="ai-journal">Фото журнала уборки (необязательно)</label>
-      <input id="ai-journal" name="ai_journal" type="file" accept="image/*" capture="environment" class="file-input">
+      <label for="ai-description">Описание объекта или ниши</label>
+      <textarea id="ai-description" name="ai_description" rows="2" maxlength="1000" placeholder="Ежедневная уборка бизнес-центра: санузлы, кухня, входная группа, лестницы, кабинеты">{{ ai_description|default('') }}</textarea>
+      <p class="field-hint">Необязательно, если загружен журнал.</p>
     </div>
     <button class="btn btn--secondary btn--block" type="submit">Собрать AI-черновик</button>
   </form>
@@ -63,7 +64,7 @@
       <h2>Пункты чек-листа</h2>
       <button type="button" class="btn btn--secondary btn--sm" id="add-item-btn" {% if not editable %}disabled{% endif %}>+ Пункт</button>
     </div>
-    <p class="caption">Чтобы удалить пункт, очистите его текст. Баллы — от 1 до 10. Для журнала уборки выберите проверку «OCR журнала» и фото обязательно.</p>
+    <p class="caption">Чтобы удалить пункт, очистите его текст. Баллы — от 1 до 10.</p>
 
     <ul class="item-list" id="items-container">
       {% for row in rows %}
@@ -77,18 +78,9 @@
           <label>Пункт <span class="req" aria-hidden="true">*</span></label>
           <textarea name="item-{{ row.index }}-text" rows="2" maxlength="1000" placeholder="Зеркала и раковины чистые, без разводов">{{ row.text }}</textarea>
         </div>
-        <div class="item-card__row">
-          <div class="field">
-            <label>Баллы</label>
-            <input name="item-{{ row.index }}-points" type="number" inputmode="numeric" min="1" max="10" value="{{ row.points }}" class="input-number">
-          </div>
-          <div class="field">
-            <label>Проверка</label>
-            <select name="item-{{ row.index }}-ai_check">
-              <option value="none" {% if row.ai_check == 'none' %}selected{% endif %}>Обычный пункт</option>
-              <option value="journal" {% if row.ai_check == 'journal' %}selected{% endif %}>OCR журнала уборки</option>
-            </select>
-          </div>
+        <div class="field item-card__points">
+          <label>Баллы</label>
+          <input name="item-{{ row.index }}-points" type="number" inputmode="numeric" min="1" max="10" value="{{ row.points }}" class="input-number">
         </div>
         <div class="check-row">
           <label class="check"><input type="checkbox" name="item-{{ row.index }}-required_photo" value="1" {% if row.required_photo %}checked{% endif %}> Нужно фото</label>
@@ -131,18 +123,9 @@
       <label>Пункт <span class="req" aria-hidden="true">*</span></label>
       <textarea name="item-__INDEX__-text" rows="2" maxlength="1000" placeholder="Опишите пункт проверки"></textarea>
     </div>
-    <div class="item-card__row">
-      <div class="field">
-        <label>Баллы</label>
-        <input name="item-__INDEX__-points" type="number" inputmode="numeric" min="1" max="10" value="1" class="input-number">
-      </div>
-      <div class="field">
-        <label>Проверка</label>
-        <select name="item-__INDEX__-ai_check">
-          <option value="none" selected>Обычный пункт</option>
-          <option value="journal">OCR журнала уборки</option>
-        </select>
-      </div>
+    <div class="field item-card__points">
+      <label>Баллы</label>
+      <input name="item-__INDEX__-points" type="number" inputmode="numeric" min="1" max="10" value="1" class="input-number">
     </div>
     <div class="check-row">
       <label class="check"><input type="checkbox" name="item-__INDEX__-required_photo" value="1"> Нужно фото</label>

@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 
 from app.db import SessionLocal
 from app.enums import (
-    AiCheck,
     InspectionStatus,
     PhotoKind,
     TaskStatus,
@@ -45,35 +44,46 @@ DEMO_POINTS = (
     ("Офис «Вектор»", "ул. Офисная, 7", "ООО «Вектор»"),
 )
 
-# (zone, text, points, required_photo, critical, ai_check) — сумма баллов 100.
+# (zone, text, points, required_photo, critical) — сумма баллов 100.
 DEMO_TEMPLATE_ITEMS = (
     ("Входная группа", "Коврики и напольное покрытие чистые, без грязи и песка",
-     8, False, False, AiCheck.NONE),
+     8, False, False),
     ("Входная группа", "Стеклянные двери и ручки без отпечатков и разводов",
-     6, False, False, AiCheck.NONE),
-    ("Лестницы", "Ступени и площадки вымыты, без мусора", 8, False, False, AiCheck.NONE),
-    ("Лестницы", "Перила и поручни чистые, без пыли", 8, False, False, AiCheck.NONE),
+     6, False, False),
+    ("Лестницы", "Ступени и площадки вымыты, без мусора", 8, False, False),
+    ("Лестницы", "Перила и поручни чистые, без пыли", 8, False, False),
     ("Санузлы", "Унитазы и раковины чистые, без налёта и запаха",
-     10, False, True, AiCheck.NONE),
-    ("Санузлы", "Зеркала и смесители без разводов", 8, False, False, AiCheck.NONE),
+     10, False, True),
+    ("Санузлы", "Зеркала и смесители без разводов", 8, False, False),
     ("Санузлы", "Расходники (мыло, бумага, полотенца) восполнены",
-     8, False, False, AiCheck.NONE),
+     8, False, False),
     ("Кухня", "Столешницы и раковины чистые, без крошек и жира",
-     8, False, True, AiCheck.NONE),
+     8, False, True),
     ("Кухня", "Бытовая техника (микроволновка, холодильник) чистая",
-     12, False, False, AiCheck.NONE),
+     12, False, False),
     ("Кабинеты и коридоры", "Полы вымыты, плинтусы и углы без пыли",
-     8, False, False, AiCheck.NONE),
+     8, False, False),
     ("Кабинеты и коридоры", "Мусорные корзины пусты, пакеты заменены",
-     4, False, False, AiCheck.NONE),
-    ("Документация", "Журнал уборки ведётся ежедневно, пропусков нет",
-     12, True, True, AiCheck.JOURNAL),
+     4, False, False),
+    ("Документация", "График уборки и инструкции доступны сотрудникам",
+     12, True, True),
 )
 
 DEMO_DRAFT_ITEMS = (
-    ("Входная группа", "Вход и витрины чистые", 5, False, False, AiCheck.NONE),
-    ("Санузлы", "Санузлы чистые, расходники есть", 5, False, True, AiCheck.NONE),
+    ("Входная группа", "Вход и витрины чистые", 5, False, False),
+    ("Санузлы", "Санузлы чистые, расходники есть", 5, False, True),
 )
+
+DEMO_CLOSED_TEXT = "График уборки"
+DEMO_OPEN_TEXT = "Бытовая техника"
+
+
+def _is_closed_demo_item(text: str) -> bool:
+    return DEMO_CLOSED_TEXT in text
+
+
+def _is_open_demo_item(text: str) -> bool:
+    return DEMO_OPEN_TEXT in text
 
 
 def _demo_image(color: str, accent: str) -> bytes:
@@ -118,14 +128,14 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
             title="Ежедневная уборка БЦ",
             description=(
                 "Ежедневный чек-лист для бизнес-центра: входная группа, лестницы, "
-                "санузлы, кухня, кабинеты и журнал уборки."
+                "санузлы, кухня, кабинеты и документация."
             ),
             status=TemplateStatus.PUBLISHED,
             created_by=owner.id,
         )
         db.add(template)
         db.flush()
-        for index, (zone, text, points_count, photo, critical, ai_check) in enumerate(
+        for index, (zone, text, points_count, photo, critical) in enumerate(
             DEMO_TEMPLATE_ITEMS
         ):
             db.add(
@@ -136,7 +146,6 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
                     points=points_count,
                     required_photo=photo,
                     critical=critical,
-                    ai_check=ai_check,
                     order_index=index,
                 )
             )
@@ -159,7 +168,7 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
         )
         db.add(draft)
         db.flush()
-        for index, (zone, text, points_count, photo, critical, ai_check) in enumerate(
+        for index, (zone, text, points_count, photo, critical) in enumerate(
             DEMO_DRAFT_ITEMS
         ):
             db.add(
@@ -170,7 +179,6 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
                     points=points_count,
                     required_photo=photo,
                     critical=critical,
-                    ai_check=ai_check,
                     order_index=index,
                 )
             )
@@ -203,7 +211,7 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
 
         inspection_items: list[InspectionItem] = []
         for index, item in enumerate(template.items):
-            failed = item.ai_check == AiCheck.JOURNAL or "Бытовая техника" in item.text
+            failed = _is_closed_demo_item(item.text) or _is_open_demo_item(item.text)
             inspection_item = InspectionItem(
                 inspection_id=inspection.id,
                 template_item_id=item.id,
@@ -212,10 +220,15 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
                 points=item.points,
                 required_photo=item.required_photo,
                 critical=item.critical,
-                ai_check=item.ai_check,
                 answer_bool=not failed,
-                comment="Не заполнен журнал за два дня" if item.ai_check == AiCheck.JOURNAL else (
-                    "На полке микроволновки жирные пятна" if failed else None
+                comment=(
+                    "На стенде нет актуального графика уборки"
+                    if _is_closed_demo_item(item.text)
+                    else (
+                        "На полке микроволновки жирные пятна"
+                        if failed
+                        else None
+                    )
                 ),
                 passed=not failed,
                 order_index=index,
@@ -233,7 +246,7 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
 
         failed_items = [item for item in inspection_items if not item.passed]
         for failed_item in failed_items:
-            is_journal = failed_item.ai_check == AiCheck.JOURNAL
+            is_closed_demo = _is_closed_demo_item(failed_item.text)
             task = Task(
                 workspace_id=workspace.id,
                 inspection_id=inspection.id,
@@ -247,14 +260,14 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
                 assignee_id=worker.id,
                 due_at=(
                     completed_at + timedelta(hours=24)
-                    if is_journal
+                    if is_closed_demo
                     else now - timedelta(hours=5)
                 ),
-                status=TaskStatus.CLOSED if is_journal else TaskStatus.OPEN,
+                status=TaskStatus.CLOSED if is_closed_demo else TaskStatus.OPEN,
             )
             db.add(task)
             db.flush()
-            if is_journal:
+            if is_closed_demo:
                 evidence_saved = save_image(
                     _demo_image("#dbe7ee", "#8aa4b5"), workspace.id
                 )
@@ -292,7 +305,7 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
                 task.closed_at = completed_at + timedelta(hours=22)
                 task.closed_by = worker.id
                 task.started_at = completed_at + timedelta(hours=3)
-                task.close_comment = "Журнал заполнен, пропуски восстановлены."
+                task.close_comment = "График распечатан и размещён на стенде."
         created = True
 
     # Демо-пункт «Унитазы…» — обычный пункт с ответом Да/Нет, фото необязательно.
@@ -319,7 +332,7 @@ def _seed_demo_tree(db: Session, workspace: Workspace, owner: User, worker: User
         )
     ).all()
     for item in draft_sanitary_items:
-        if item.required_photo and item.ai_check == AiCheck.NONE:
+        if item.required_photo:
             item.required_photo = False
             created = True
 

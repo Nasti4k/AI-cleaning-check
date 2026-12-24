@@ -189,6 +189,6 @@ def test_seed_is_idempotent_and_worker_goes_to_own_tasks(client: TestClient, db_
     tasks = client.get("/app/tasks")
     assert tasks.status_code == 200
     assert "Мои задачи" in tasks.text
-    assert "Журнал уборки ведётся ежедневно" in tasks.text
+    assert "График уборки и инструкции доступны сотрудникам" in tasks.text
     assert "Устранить:" not in tasks.text
     assert db_session.scalar(select(func.count()).select_from(Task)) == 2

@@ -49,12 +49,41 @@ def test_draft_template_without_key_returns_fallback(db_session, monkeypatch):
 
     assert used_fallback is True
     assert 5 <= len(draft.items) <= 20
-    assert sum(1 for item in draft.items if item.ai_check == "journal") == 1
-    journal_item = next(item for item in draft.items if item.ai_check == "journal")
-    assert journal_item.required_photo is True
+    assert all("журнал" not in item.text.lower() for item in draft.items)
     run = db_session.scalar(select(AiRun).where(AiRun.kind == "template"))
     assert run is not None
     assert run.status == "error"
+
+
+def test_draft_template_fallback_uses_journal_zones(db_session, monkeypatch):
+    monkeypatch.delenv("AI_API_KEY", raising=False)
+    monkeypatch.delenv("AI_TEXT_MODEL", raising=False)
+    monkeypatch.delenv("AI_VISION_MODEL", raising=False)
+    get_settings.cache_clear()
+    workspace = Workspace(name="Тест")
+    db_session.add(workspace)
+    db_session.commit()
+
+    monkeypatch.setattr(
+        ai,
+        "recognize_journal",
+        lambda db, *, workspace_id, image_bytes, mime="image/jpeg": [
+            {"date": "2026-12-22", "zone": "Санузлы"},
+            {"date": "2026-12-23", "zone": "Кухня"},
+            {"date": "2026-12-23", "zone": "санузлы"},
+        ],
+    )
+
+    draft, used_fallback = ai.draft_template(
+        db_session,
+        workspace_id=workspace.id,
+        description="",
+        image_bytes=b"fake-image",
+    )
+
+    assert used_fallback is True
+    assert [item.zone for item in draft.items] == ["Санузлы", "Кухня"]
+    assert len(draft.items) == 2
 
 
 def test_template_draft_item_clamps_points():
@@ -103,23 +132,12 @@ def test_normalize_template_draft_does_not_duplicate_journal_zones():
             ai.TemplateDraftItemOut(zone="Санузлы", text="Расходники есть", points=5),
             ai.TemplateDraftItemOut(zone="Кухня", text="Столешницы чистые", points=8),
             ai.TemplateDraftItemOut(zone="Входная группа", text="Полы чистые", points=8),
-            ai.TemplateDraftItemOut(
-                zone="Документация",
-                text=ai.STANDARD_JOURNAL_TEXT,
-                points=10,
-                required_photo=True,
-                ai_check="journal",
-            ),
+            ai.TemplateDraftItemOut(zone="Документация", text="Лишний пункт", points=10),
         ],
     )
     normalized = ai._normalize_template_draft(draft, zones=["Санузлы", "Кухня", "Входная группа"])
-    non_journal = [item for item in normalized.items if item.ai_check != "journal"]
-    zones = [item.zone for item in non_journal]
-    assert zones == ["Санузлы", "Кухня", "Входная группа"]
-    journal_zones = {item.zone for item in normalized.items if item.ai_check == "journal"}
-    assert journal_zones == {"Документация"}
-    assert len(normalized.items) == 4
-    assert sum(1 for item in normalized.items if item.ai_check == "journal") == 1
+    assert [item.zone for item in normalized.items] == ["Санузлы", "Кухня", "Входная группа"]
+    assert len(normalized.items) == 3
 
 
 def test_normalize_template_draft_from_journal_drops_extra_zones_without_padding():
@@ -130,15 +148,8 @@ def test_normalize_template_draft_from_journal_drops_extra_zones_without_padding
             ai.TemplateDraftItemOut(zone="Санузлы", text="Сантехника чистая", points=10),
             ai.TemplateDraftItemOut(zone="Кухня", text="Столешницы чистые", points=8),
             ai.TemplateDraftItemOut(zone="Кабинеты", text="Полы чистые", points=8),
-            ai.TemplateDraftItemOut(
-                zone="Документация",
-                text=ai.STANDARD_JOURNAL_TEXT,
-                points=10,
-                required_photo=True,
-                ai_check="journal",
-            ),
         ],
     )
     normalized = ai._normalize_template_draft(draft, zones=["Санузлы", "Кухня"])
-    assert [item.zone for item in normalized.items] == ["Санузлы", "Кухня", "Документация"]
-    assert len(normalized.items) == 3
+    assert [item.zone for item in normalized.items] == ["Санузлы", "Кухня"]
+    assert len(normalized.items) == 2

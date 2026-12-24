@@ -36,13 +36,11 @@
     <div class="inspection-item__head">
       <span class="tag">{{ item.zone or 'Пункт' }}</span>
       {% if item.critical %}<span class="tag tag--critical">Критичный</span>{% endif %}
-      {% if item.ai_check == 'journal' %}<span class="tag">AI: журнал</span>{% endif %}
       <b class="{{ 'ok' if item.passed else 'no' }}">{{ 'Да' if item.passed else 'Нет' }}</b>
       <span class="muted">{{ item.points }} б.</span>
     </div>
     <p class="inspection-item__text">{{ item.text }}</p>
     {% if item.comment %}<p class="muted">{{ item.comment }}</p>{% endif %}
-    {% if item.ai_confirmed %}<p class="caption">Результат OCR подтверждён человеком.</p>{% endif %}
     {% if photo %}<img class="photo-preview" src="/app/photos/{{ photo.id }}" alt="Фото к пункту: {{ item.text }}">{% endif %}
   </li>
   {% endfor %}

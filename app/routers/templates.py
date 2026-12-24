@@ -12,7 +12,7 @@ from starlette.datastructures import FormData
 
 from app.db import get_db
 from app.deps import require_roles
-from app.enums import AiCheck, TemplateStatus
+from app.enums import TemplateStatus
 from app.models import Inspection, Template, TemplateItem, User
 from app.security import require_csrf
 from app.services import ai
@@ -24,8 +24,7 @@ router = APIRouter(prefix="/app/templates")
 OpsUser = Annotated[User, Depends(require_roles("owner", "inspector"))]
 Db = Annotated[Session, Depends(get_db)]
 
-ITEM_KEY_RE = re.compile(r"^item-(\d+)-(id|zone|text|points|required_photo|critical|ai_check)$")
-ALLOWED_AI_CHECKS = {AiCheck.NONE, AiCheck.JOURNAL, AiCheck.EXPIRY}
+ITEM_KEY_RE = re.compile(r"^item-(\d+)-(id|zone|text|points|required_photo|critical)$")
 
 
 def _get_template(db: Session, user: User, template_id: uuid.UUID) -> Template:
@@ -54,7 +53,6 @@ def _row_from_item(index: int, item: TemplateItem | None = None) -> dict:
             "points": "1",
             "required_photo": False,
             "critical": False,
-            "ai_check": AiCheck.NONE,
         }
     return {
         "index": index,
@@ -64,7 +62,6 @@ def _row_from_item(index: int, item: TemplateItem | None = None) -> dict:
         "points": str(item.points),
         "required_photo": bool(item.required_photo),
         "critical": bool(item.critical),
-        "ai_check": item.ai_check or AiCheck.NONE,
     }
 
 
@@ -81,7 +78,6 @@ def _extract_rows(form: FormData) -> list[dict]:
     rows = []
     for index in sorted(indices):
         raw_points = str(form.get(f"item-{index}-points", "1")).strip() or "1"
-        ai_check = str(form.get(f"item-{index}-ai_check", AiCheck.NONE))
         rows.append(
             {
                 "index": index,
@@ -91,7 +87,6 @@ def _extract_rows(form: FormData) -> list[dict]:
                 "points": raw_points,
                 "required_photo": f"item-{index}-required_photo" in form,
                 "critical": f"item-{index}-critical" in form,
-                "ai_check": ai_check if ai_check in ALLOWED_AI_CHECKS else AiCheck.NONE,
             }
         )
     return rows
@@ -134,7 +129,7 @@ def _apply_rows(db: Session, template: Template, rows: list[dict]) -> None:
         item.points = int(row["points"])
         item.required_photo = bool(row["required_photo"])
         item.critical = bool(row["critical"])
-        item.ai_check = row["ai_check"]
+        item.ai_check = "none"
         item.order_index = order_index
         order_index += 1
         if item.id is not None:
@@ -247,21 +242,6 @@ async def template_ai_draft(
     form = await request.form()
     require_csrf(request, str(form.get("csrf_token", "")))
     description = str(form.get("ai_description", "")).strip()[:1000]
-    if not description:
-        return render(
-            request,
-            "app/template_form.html",
-            {
-                "template": None,
-                "rows": [_empty_row(0)],
-                "errors": ["Опишите объект или нишу для AI-черновика."],
-                "form": {"title": "", "description": ""},
-                "editable": True,
-                "ai_description": "",
-                "ai_message": None,
-            },
-            status_code=400,
-        )
 
     journal = form.get("ai_journal")
     image_bytes: bytes | None = None
@@ -283,8 +263,39 @@ async def template_ai_draft(
                 },
                 status_code=400,
             )
+        if not data:
+            return render(
+                request,
+                "app/template_form.html",
+                {
+                    "template": None,
+                    "rows": [_empty_row(0)],
+                    "errors": ["Файл журнала пустой — выберите другое фото."],
+                    "form": {"title": "", "description": ""},
+                    "editable": True,
+                    "ai_description": description,
+                    "ai_message": None,
+                },
+                status_code=400,
+            )
         image_bytes = data
         mime = str(getattr(journal, "content_type", "") or "image/jpeg")
+
+    if not description and image_bytes is None:
+        return render(
+            request,
+            "app/template_form.html",
+            {
+                "template": None,
+                "rows": [_empty_row(0)],
+                "errors": ["Опишите объект или приложите фото журнала уборки."],
+                "form": {"title": "", "description": ""},
+                "editable": True,
+                "ai_description": "",
+                "ai_message": None,
+            },
+            status_code=400,
+        )
 
     draft, used_fallback = await run_in_threadpool(
         lambda: ai.draft_template(
@@ -304,15 +315,15 @@ async def template_ai_draft(
             "points": str(item.points),
             "required_photo": item.required_photo,
             "critical": item.critical,
-            "ai_check": item.ai_check if item.ai_check in ALLOWED_AI_CHECKS else AiCheck.NONE,
         }
         for index, item in enumerate(draft.items)
     ]
-    message = (
-        "AI не ответил — показан базовый черновик, проверьте и поправьте пункты."
-        if used_fallback
-        else "AI-черновик готов — проверьте пункты и поправьте под объект."
-    )
+    if used_fallback:
+        message = "AI не ответил — показан базовый черновик, проверьте и поправьте пункты."
+    elif image_bytes is not None:
+        message = "AI распознал журнал и собрал черновик чек-листа по зонам — проверьте пункты."
+    else:
+        message = "AI-черновик готов — проверьте пункты и поправьте под объект."
     return render(
         request,
         "app/template_form.html",
