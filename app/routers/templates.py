@@ -420,7 +420,9 @@ async def template_delete(
         select(func.count()).select_from(Inspection).where(Inspection.template_id == template.id)
     )
     if used:
-        message = quote("По шаблону уже есть проверки — удалить нельзя.")
+        message = quote(
+            "По шаблону уже есть проверки — сначала удалите их в разделе «Проверки»."
+        )
         return RedirectResponse(url=f"/app/templates?error={message}", status_code=303)
     db.delete(template)
     db.commit()

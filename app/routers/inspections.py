@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -19,7 +19,13 @@ from app.services import ai
 from app.services.events import track_event
 from app.services.ocr_parsers import employee_matches, plan_journal_fill, today_msk
 from app.services.scoring import calculate_score
-from app.services.storage import MAX_UPLOAD_BYTES, StorageError, get_file, save_image
+from app.services.storage import (
+    MAX_UPLOAD_BYTES,
+    StorageError,
+    delete_file,
+    get_file,
+    save_image,
+)
 from app.templating import render
 
 router = APIRouter(prefix="/app/inspections")
@@ -616,6 +622,46 @@ def inspection_submit(
     )
     db.commit()
     return RedirectResponse(url=f"/app/inspections/{inspection.id}/result", status_code=303)
+
+
+@router.post("/{inspection_id}/delete")
+def inspection_delete(
+    inspection_id: uuid.UUID,
+    request: Request,
+    user: OpsUser,
+    db: Db,
+    csrf_token: str = Form(""),
+):
+    require_csrf(request, csrf_token)
+    inspection = _get_inspection(db, user, inspection_id)
+    task_ids = list(
+        db.scalars(select(Task.id).where(Task.inspection_id == inspection.id)).all()
+    )
+    item_ids = list(
+        db.scalars(
+            select(InspectionItem.id).where(InspectionItem.inspection_id == inspection.id)
+        ).all()
+    )
+    conditions = []
+    if item_ids:
+        conditions.append(Photo.inspection_item_id.in_(item_ids))
+    if task_ids:
+        conditions.append(Photo.task_id.in_(task_ids))
+    photos = db.scalars(select(Photo).where(or_(*conditions))).all() if conditions else []
+    storage_keys = [
+        key for photo in photos for key in (photo.storage_key, photo.thumb_key) if key
+    ]
+    for photo in photos:
+        db.delete(photo)
+    db.flush()
+    if task_ids:
+        db.execute(delete(Task).where(Task.inspection_id == inspection.id))
+        db.flush()
+    db.delete(inspection)
+    db.commit()
+    for key in storage_keys:
+        delete_file(key)
+    return RedirectResponse(url="/app/inspections", status_code=303)
 
 
 @router.get("/{inspection_id}/result", response_class=HTMLResponse)

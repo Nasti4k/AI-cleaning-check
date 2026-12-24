@@ -6,7 +6,7 @@
 {% block content %}
 <div class="app-head">
   <div>
-    <p class="eyebrow"><a href="/app/tasks">Задачи</a></p>
+    <p class="eyebrow">Задачи</p>
     <h1>{{ task.title.replace('Устранить: ', '', 1) if user.role == 'worker' else task.title }}</h1>
   </div>
   <p class="user-line">{{ user.name }}, {{ role_label(user.role) }}</p>

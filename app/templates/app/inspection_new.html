@@ -6,7 +6,7 @@
 {% block content %}
 <div class="app-head">
   <div>
-    <p class="eyebrow"><a href="/app">Сводка</a></p>
+    <p class="eyebrow">Сводка</p>
     <h1>Новая проверка</h1>
   </div>
   <p class="user-line">{{ user.name }}, {{ role_label(user.role) }}</p>
@@ -17,22 +17,17 @@
 {% if not points %}
 <div class="card empty-state">
   <h2>Сначала добавьте объект</h2>
-  <p class="muted">Объект — это БЦ, офис или ТЦ, который вы проверяете.</p>
-  <div class="empty-state__actions"><a class="btn" href="/app/points">Добавить объект</a></div>
+  <p class="muted">Откройте раздел «Объекты» в шапке и добавьте БЦ, офис или ТЦ, который вы проверяете.</p>
 </div>
 {% elif not templates %}
 <div class="card empty-state">
   <h2>Нет опубликованного шаблона</h2>
-  <p class="muted">Создайте шаблон чек-листа и опубликуйте его.</p>
-  <div class="empty-state__actions"><a class="btn" href="/app/templates">Шаблоны</a></div>
+  <p class="muted">Откройте раздел «Шаблоны» в шапке, создайте шаблон чек-листа и опубликуйте его.</p>
 </div>
 {% elif not workers %}
 <div class="card empty-state">
   <h2>Нет исполнителя</h2>
-  <p class="muted">Добавьте исполнителя в разделе Команда — на него будут назначаться задачи по нарушениям.</p>
-  <div class="empty-state__actions">
-    {% if user.role == 'owner' %}<a class="btn" href="/app/team">Команда</a>{% endif %}
-  </div>
+  <p class="muted">Откройте раздел «Команда» в шапке и добавьте исполнителя — на него будут назначаться задачи по нарушениям.</p>
 </div>
 {% else %}
 <div class="card form-card card--narrow">

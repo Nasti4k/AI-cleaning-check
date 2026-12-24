@@ -32,14 +32,15 @@
       </span>
     </div>
     <p class="object-card__meta">Пунктов: <b>{{ item_counts.get(template.id, 0) }}</b></p>
+    {% if used_counts.get(template.id) %}
+    <p class="object-card__meta">Проверок: <b>{{ used_counts.get(template.id) }}</b>. Удалить шаблон можно после удаления его проверок в разделе «Проверки».</p>
+    {% endif %}
     <div class="object-card__actions">
       <a class="btn btn--secondary btn--sm" href="/app/templates/{{ template.id }}/edit">Открыть</a>
-      {% if not used_counts.get(template.id) %}
       <form method="post" action="/app/templates/{{ template.id }}/delete" onsubmit="return confirm('Удалить шаблон?');">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="btn btn--danger btn--sm">Удалить</button>
       </form>
-      {% endif %}
     </div>
   </li>
   {% endfor %}
@@ -47,10 +48,7 @@
 {% else %}
 <div class="card empty-state">
   <h2>Шаблонов пока нет</h2>
-  <p class="muted">Создайте первый чек-лист — вручную или с AI-черновиком.</p>
-  <div class="empty-state__actions">
-    <a class="btn" href="/app/templates/new">Новый шаблон</a>
-  </div>
+  <p class="muted">Нажмите «Новый шаблон» выше — создайте чек-лист вручную или с AI-черновиком.</p>
 </div>
 {% endif %}
 {% endblock %}

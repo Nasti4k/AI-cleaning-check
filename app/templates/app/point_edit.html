@@ -6,7 +6,7 @@
 {% block content %}
 <div class="app-head">
   <div>
-    <p class="eyebrow"><a href="/app/points">Объекты</a></p>
+    <p class="eyebrow">Объекты</p>
     <h1>Редактировать объект</h1>
   </div>
 </div>
@@ -28,7 +28,6 @@
       <input id="point-client" name="client_name" type="text" maxlength="200" value="{{ point.client_name }}">
     </div>
     <button class="btn btn--block" type="submit">Сохранить</button>
-    <a class="btn btn--secondary btn--block" href="/app/points">Назад</a>
   </form>
 </div>
 {% endblock %}

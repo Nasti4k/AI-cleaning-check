@@ -39,6 +39,10 @@
     <div class="object-card__actions">
       <a class="btn btn--sm" href="/app/inspections/{{ inspection.id }}/result">Результат проверки</a>
       <a class="btn btn--secondary btn--sm" href="/r/{{ inspection.public_token }}" target="_blank" rel="noopener">Публичный отчёт</a>
+      <form method="post" action="/app/inspections/{{ inspection.id }}/delete" onsubmit="return confirm('Удалить проверку? Связанные задачи и фото тоже будут удалены.');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn--danger btn--sm">Удалить</button>
+      </form>
     </div>
   </li>
   {% endfor %}
@@ -46,10 +50,7 @@
 {% else %}
 <div class="card empty-state">
   <h2>Сохранённых проверок пока нет</h2>
-  <p class="muted">Завершите первую проверку — она появится здесь вместе со ссылкой на отчёт.</p>
-  <div class="empty-state__actions">
-    <a class="btn" href="/app/inspections/new">Новая проверка</a>
-  </div>
+  <p class="muted">Нажмите «Новая проверка» выше — после завершения проверка появится здесь вместе со ссылкой на отчёт.</p>
 </div>
 {% endif %}
 {% endblock %}

@@ -12,6 +12,10 @@
   <p class="user-line">{{ user.name }}, {{ role_label(user.role) }}</p>
 </div>
 
+{% if user.role == 'worker' %}
+<p class="caption">Откройте задачу, прикрепите фото «после» и закройте её — владелец увидит результат в отчёте.</p>
+{% endif %}
+
 {% if tasks %}
 {% if user.role == 'worker' %}
 {% if tasks|length > 1 %}<p class="rail-hint">Листайте карточки вбок →</p>{% endif %}
@@ -22,7 +26,7 @@
       <span class="tag {{ 'tag--done' if task.status == 'closed' else ('tag--critical' if task.id in overdue else '') }}">{{ task_status_label(task.status) }}</span>
       <span class="task-card__due {{ 'task-card__due--overdue' if task.id in overdue else '' }}">до {{ task.due_at | msk_short }}</span>
     </div>
-    <a class="task-card__title" href="/app/tasks/{{ task.id }}">{{ task.title.replace('Устранить: ', '', 1) }}</a>
+    <span class="task-card__title">{{ task.title.replace('Устранить: ', '', 1) }}</span>
     <p class="task-card__object">{{ point_names.get(task.point_id, 'Объект') }}</p>
     <a class="btn {{ 'btn--secondary' if task.status == 'closed' else '' }} btn--sm btn--block task-card__cta" href="/app/tasks/{{ task.id }}">{{ 'Посмотреть' if task.status == 'closed' else 'Открыть' }}</a>
   </li>
@@ -40,7 +44,6 @@
     <p class="caption">
       {{ point_names.get(task.point_id, 'Объект') }}{% if user.role != 'worker' %}, {{ assignee_names.get(task.assignee_id, '—') }}{% endif %}, срок: {{ task.due_at | msk }}{% if task.id in overdue %}, <b class="no">просрочено</b>{% endif %}
     </p>
-    <a class="task-card__go" href="/app/tasks/{{ task.id }}">Открыть →</a>
   </li>
   {% endfor %}
 </ul>

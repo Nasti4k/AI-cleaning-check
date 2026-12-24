@@ -27,16 +27,15 @@
             {% if point.client_name %}<p class="muted">Заказчик: {{ point.client_name }}</p>{% endif %}
           </div>
         </div>
+        {% if inspection_counts.get(point.id) %}
+        <p class="object-card__meta">Проверок: <b>{{ inspection_counts.get(point.id) }}</b>. Удалить объект можно после удаления его проверок в разделе «Проверки».</p>
+        {% endif %}
         <div class="object-card__actions">
           <a class="btn btn--secondary btn--sm" href="/app/points/{{ point.id }}/edit">Редактировать</a>
-          {% if not inspection_counts.get(point.id) %}
           <form method="post" action="/app/points/{{ point.id }}/delete" onsubmit="return confirm('Удалить объект?');">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="btn btn--danger btn--sm">Удалить</button>
           </form>
-          {% else %}
-          <span class="muted">Проверок: {{ inspection_counts.get(point.id) }}</span>
-          {% endif %}
         </div>
       </li>
       {% endfor %}

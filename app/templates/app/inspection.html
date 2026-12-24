@@ -112,6 +112,10 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <button class="btn btn--lg btn--block" type="submit">Завершить проверку</button>
 </form>
+<form method="post" action="/app/inspections/{{ inspection.id }}/delete" class="finish-form" onsubmit="return confirm('Удалить черновик проверки?');">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button class="btn btn--danger btn--sm" type="submit">Удалить черновик</button>
+</form>
 {% endblock %}
 
 {% block scripts %}

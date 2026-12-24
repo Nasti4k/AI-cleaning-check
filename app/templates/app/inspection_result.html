@@ -23,8 +23,10 @@
   </div>
   <div class="result-actions">
     <a class="btn" href="/r/{{ inspection.public_token }}" target="_blank" rel="noopener">Публичный отчёт</a>
-    <a class="btn btn--secondary" href="/app/tasks">Задачи</a>
-    <a class="btn btn--secondary" href="/app">Сводка</a>
+    <form method="post" action="/app/inspections/{{ inspection.id }}/delete" onsubmit="return confirm('Удалить проверку? Связанные задачи и фото тоже будут удалены.');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn--danger" type="submit">Удалить проверку</button>
+    </form>
   </div>
 </div>
 

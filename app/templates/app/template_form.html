@@ -6,7 +6,7 @@
 {% block content %}
 <div class="app-head">
   <div>
-    <p class="eyebrow"><a href="/app/templates">Шаблоны</a></p>
+    <p class="eyebrow">Шаблоны</p>
     <h1>{{ 'Новый шаблон' if not template else template.title }}</h1>
   </div>
   {% if template %}
@@ -103,7 +103,6 @@
       {% if editable %}
       <button class="btn btn--lg" type="submit">{{ 'Создать шаблон' if not template else 'Сохранить изменения' }}</button>
       {% endif %}
-      <a class="btn btn--secondary" href="/app/templates">К списку</a>
     </div>
 </form>
 
@@ -115,10 +114,13 @@
 </form>
 {% endif %}
 
-{% if template and can_delete %}
+{% if template %}
 <form method="post" action="/app/templates/{{ template.id }}/delete" class="publish-form" onsubmit="return confirm('Удалить шаблон?');">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <button class="btn btn--danger btn--sm" type="submit">Удалить шаблон</button>
+  {% if not can_delete %}
+  <p class="caption">Шаблон уже используется в проверках — удалить его можно после удаления его проверок в разделе «Проверки».</p>
+  {% endif %}
 </form>
 {% endif %}
 

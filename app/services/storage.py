@@ -107,6 +107,22 @@ def get_file(key: str) -> bytes:
         raise StorageError("Фото не найдено.") from exc
 
 
+def delete_file(key: str) -> None:
+    """Удаляет файл из хранилища; ошибки удаления не прерывают операцию."""
+    settings = get_settings()
+    if settings.storage_backend == "s3":
+        try:
+            _s3_client().delete_object(Bucket=settings.s3_bucket, Key=key)
+        except Exception:  # boto3/botocore errors
+            return
+        return
+    path = Path(settings.upload_dir) / key
+    try:
+        path.unlink()
+    except OSError:
+        return
+
+
 def save_image(data: bytes, workspace_id: uuid.UUID) -> SavedImage:
     main, thumb, width, height = _process_image(data)
     base = f"{workspace_id}/{uuid.uuid4().hex}"
