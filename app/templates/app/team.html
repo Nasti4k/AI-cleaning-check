@@ -36,7 +36,7 @@
             <button type="submit" class="btn btn--secondary btn--sm">Отключить</button>
           </form>
           {% endif %}
-          <form method="post" action="/app/team/{{ member.id }}/delete" onsubmit="return confirm('Удалить сотрудника из команды?');">
+          <form method="post" action="/app/team/{{ member.id }}/delete" onsubmit="return confirm('Удалить сотрудника из команды? Его задачи и проверки перейдут владельцу.');">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="btn btn--danger btn--sm">Удалить</button>
           </form>
@@ -45,7 +45,7 @@
       </li>
       {% endfor %}
     </ul>
-    <p class="caption">Сотрудника с проверками или задачами удалить нельзя — используйте «Отключить»: доступ закроется, история сохранится.</p>
+    <p class="caption">При удалении сотрудника его задачи и проверки переназначаются владельцу — история сохраняется. «Отключить» просто закрывает доступ.</p>
   </section>
 
   <section class="card">

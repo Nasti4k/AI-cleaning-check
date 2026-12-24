@@ -1,10 +1,9 @@
 import uuid
 from typing import Annotated
-from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -132,25 +131,14 @@ def team_delete(
         raise HTTPException(status_code=404, detail="Сотрудник не найден")
     if member.id == user.id:
         raise HTTPException(status_code=400, detail="Нельзя удалить себя")
-    inspections_count = db.scalar(
-        select(func.count())
-        .select_from(Inspection)
-        .where(
-            or_(
-                Inspection.inspector_id == member.id,
-                Inspection.assignee_id == member.id,
-            )
-        )
+    # История сохраняется: задачи и проверки удаляемого сотрудника переходят владельцу.
+    db.execute(
+        update(Inspection).where(Inspection.assignee_id == member.id).values(assignee_id=user.id)
     )
-    tasks_count = db.scalar(
-        select(func.count()).select_from(Task).where(Task.assignee_id == member.id)
+    db.execute(
+        update(Inspection).where(Inspection.inspector_id == member.id).values(inspector_id=user.id)
     )
-    if inspections_count or tasks_count:
-        message = quote(
-            "У сотрудника есть проверки или задачи — удалить нельзя. "
-            "Отключите сотрудника: доступ закроется, история сохранится."
-        )
-        return RedirectResponse(url=f"/app/team?error={message}", status_code=303)
+    db.execute(update(Task).where(Task.assignee_id == member.id).values(assignee_id=user.id))
     db.execute(delete(UserSession).where(UserSession.user_id == member.id))
     db.delete(member)
     db.commit()
