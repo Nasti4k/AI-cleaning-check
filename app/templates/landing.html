@@ -69,12 +69,12 @@
       <li class="card step">
         <span class="step__num">1</span>
         <h3>Приложите фото журнала или опишите объект</h3>
-        <p>AI распознает зоны из журнала уборки и соберёт черновик чек-листа: зоны, пункты, баллы, критичные зоны, обязательные фото. Вы правите и публикуете.</p>
+        <p>AI распознает зоны из журнала уборки и соберёт черновик чек-листа: зоны, пункты, баллы, обязательные фото. Вы правите и публикуете.</p>
       </li>
       <li class="card step">
         <span class="step__num">2</span>
         <h3>Проведите проверку с телефона</h3>
-        <p>«Да/Нет», комментарий, фото. Итоговый балл считается сразу; из каждого замечания создаётся задача исполнителю с дедлайном.</p>
+        <p>«Да/Нет», комментарий, фото. В пункте «OCR журнала уборки» загрузите фото журнала — AI сразу проверит записи по датам и выставит результат проверки, а вы сможете поправить ответ вручную. Итоговый балл считается сразу; из каждого замечания создаётся задача исполнителю с дедлайном.</p>
       </li>
       <li class="card step">
         <span class="step__num">3</span>
@@ -110,8 +110,12 @@
         <p class="benefit__pain">Нужно быстро собрать чек-лист под объект</p>
         <p class="benefit__solution">Фото журнала уборки → AI распознаёт зоны и собирает черновик чек-листа, вы его поправляете.</p>
       </article>
+      <article class="card benefit">
+        <p class="benefit__pain">Журнал уборки ведут на бумаге</p>
+        <p class="benefit__solution">OCR-пункт в проверке: фото журнала → AI проверяет даты и пропуски → задача с фото «после».</p>
+      </article>
     </div>
-    <p class="note">AI не принимает решения за вас: черновик чек-листа и распознанные зоны журнала всегда проверяет и публикует человек.</p>
+    <p class="note">AI не принимает решения за вас: черновик чек-листа и распознанные зоны журнала всегда проверяет и публикует человек, а ответ по OCR в проверке можно поправить вручную.</p>
   </div>
 </section>
 
@@ -120,15 +124,15 @@
     <p class="eyebrow">Пример</p>
     <h2>Пункты чек-листа: ежедневная уборка БЦ</h2>
     <ul class="check-grid">
-      <li class="check-item"><span class="check-item__zone">Санузлы</span><span class="check-item__text">Сантехника чистая, нет следов налёта</span><span class="check-item__meta"><b>5 баллов</b><span class="tag">фото</span><span class="tag tag--critical">критичный</span></span></li>
+      <li class="check-item"><span class="check-item__zone">Санузлы</span><span class="check-item__text">Сантехника чистая, нет следов налёта</span><span class="check-item__meta"><b>5 баллов</b><span class="tag">фото</span></span></li>
       <li class="check-item"><span class="check-item__zone">Санузлы</span><span class="check-item__text">Расходники пополнены (бумага, мыло)</span><span class="check-item__meta"><b>3 балла</b><span class="tag">фото</span></span></li>
       <li class="check-item"><span class="check-item__zone">Кухня</span><span class="check-item__text">Столешницы и раковины чистые</span><span class="check-item__meta"><b>4 балла</b><span class="tag">фото</span></span></li>
-      <li class="check-item"><span class="check-item__zone">Входная группа</span><span class="check-item__text">Полы чистые, нет следов обуви и мусора</span><span class="check-item__meta"><b>4 балла</b><span class="tag">фото</span><span class="tag tag--critical">критичный</span></span></li>
+      <li class="check-item"><span class="check-item__zone">Входная группа</span><span class="check-item__text">Полы чистые, нет следов обуви и мусора</span><span class="check-item__meta"><b>4 балла</b><span class="tag">фото</span></span></li>
       <li class="check-item"><span class="check-item__zone">Лестницы</span><span class="check-item__text">Поручни и ступени без пыли</span><span class="check-item__meta"><b>3 балла</b></span></li>
       <li class="check-item"><span class="check-item__zone">Кабинеты</span><span class="check-item__text">Мусорные корзины пусты, полы чистые</span><span class="check-item__meta"><b>3 балла</b></span></li>
-      <li class="check-item"><span class="check-item__zone">Документация</span><span class="check-item__text">График уборки и инструкции доступны сотрудникам</span><span class="check-item__meta"><b>5 баллов</b><span class="tag">фото</span></span></li>
+      <li class="check-item"><span class="check-item__zone">Документация</span><span class="check-item__text">Журнал уборки ведётся ежедневно, пропусков нет</span><span class="check-item__meta"><b>5 баллов</b><span class="tag">OCR</span><span class="tag">фото</span></span></li>
     </ul>
-    <p class="caption">Порог прохождения — 85%; один провал критичного пункта — проверка не пройдена.</p>
+    <p class="caption">Порог прохождения — 85%. Если в проверке есть OCR-пункт журнала и записи за 7 дней неполные, проверка не пройдена.</p>
   </div>
 </section>
 
@@ -191,11 +195,11 @@
       </details>
       <details>
         <summary>Что если AI ошибётся в чек-листе?</summary>
-        <p>Черновик шаблона и зоны из журнала — всегда предпросмотр. Ничего не публикуется без вашего подтверждения. Если распознать не удалось — опишите объект словами или заполните пункты вручную.</p>
+        <p>Черновик шаблона и зоны из журнала — всегда предпросмотр: ничего не публикуется без вашего подтверждения. Результат OCR журнала в проверке выставляется автоматически, но его можно поправить вручную. Если распознать не удалось — опишите объект словами или заполните пункты вручную.</p>
       </details>
       <details>
         <summary>Как считается балл?</summary>
-        <p>Каждый пункт имеет вес. Балл — сумма пройденных пунктов, делённая на максимум. Проверка пройдена при 85% и выше, если не провален ни один критичный пункт.</p>
+        <p>Каждый пункт имеет вес. Балл — сумма пройденных пунктов, делённая на максимум. Проверка пройдена при 85% и выше и без пропусков в OCR-пункте журнала.</p>
       </details>
       <details>
         <summary>Что видит заказчик?</summary>

@@ -1,7 +1,7 @@
 {% extends "app/base.html" %}
 
 {% block title %}{{ 'Новый шаблон' if not template else 'Шаблон' }} — Аудит-Lite Клининг{% endblock %}
-{% block meta_description %}Редактор шаблона чек-листа: зоны, пункты, баллы и критические пункты.{% endblock %}
+{% block meta_description %}Редактор шаблона чек-листа: зоны, пункты, баллы, обязательное фото и OCR журнала.{% endblock %}
 
 {% block content %}
 <div class="app-head">
@@ -64,7 +64,7 @@
       <h2>Пункты чек-листа</h2>
       <button type="button" class="btn btn--secondary btn--sm" id="add-item-btn" {% if not editable %}disabled{% endif %}>+ Пункт</button>
     </div>
-    <p class="caption">Чтобы удалить пункт, очистите его текст. Баллы — от 1 до 10.</p>
+    <p class="caption">Чтобы удалить пункт, очистите его текст. Баллы — от 1 до 10. Для OCR журнала уборки выберите «OCR журнала уборки» и обязательное фото.</p>
 
     <ul class="item-list" id="items-container">
       {% for row in rows %}
@@ -78,23 +78,33 @@
           <label>Пункт <span class="req" aria-hidden="true">*</span></label>
           <textarea name="item-{{ row.index }}-text" rows="2" maxlength="1000" placeholder="Зеркала и раковины чистые, без разводов">{{ row.text }}</textarea>
         </div>
-        <div class="field item-card__points">
-          <label>Баллы</label>
-          <input name="item-{{ row.index }}-points" type="number" inputmode="numeric" min="1" max="10" value="{{ row.points }}" class="input-number">
+        <div class="item-card__row">
+          <div class="field">
+            <label>Баллы</label>
+            <input name="item-{{ row.index }}-points" type="number" inputmode="numeric" min="1" max="10" value="{{ row.points }}" class="input-number">
+          </div>
+          <div class="field">
+            <label>Проверка</label>
+            <select name="item-{{ row.index }}-ai_check">
+              <option value="none" {% if row.ai_check == 'none' %}selected{% endif %}>Обычный пункт</option>
+              <option value="journal" {% if row.ai_check == 'journal' %}selected{% endif %}>OCR журнала уборки</option>
+            </select>
+          </div>
         </div>
         <div class="check-row">
           <label class="check"><input type="checkbox" name="item-{{ row.index }}-required_photo" value="1" {% if row.required_photo %}checked{% endif %}> Нужно фото</label>
-          <label class="check"><input type="checkbox" name="item-{{ row.index }}-critical" value="1" {% if row.critical %}checked{% endif %}> Критичный</label>
         </div>
       </li>
       {% endfor %}
     </ul>
 
+    </fieldset>
     <div class="form-actions">
+      {% if editable %}
       <button class="btn btn--lg" type="submit">{{ 'Создать шаблон' if not template else 'Сохранить изменения' }}</button>
+      {% endif %}
       <a class="btn btn--secondary" href="/app/templates">К списку</a>
     </div>
-  </fieldset>
 </form>
 
 {% if template and template.status == 'draft' and editable %}
@@ -123,13 +133,21 @@
       <label>Пункт <span class="req" aria-hidden="true">*</span></label>
       <textarea name="item-__INDEX__-text" rows="2" maxlength="1000" placeholder="Опишите пункт проверки"></textarea>
     </div>
-    <div class="field item-card__points">
-      <label>Баллы</label>
-      <input name="item-__INDEX__-points" type="number" inputmode="numeric" min="1" max="10" value="1" class="input-number">
+    <div class="item-card__row">
+      <div class="field">
+        <label>Баллы</label>
+        <input name="item-__INDEX__-points" type="number" inputmode="numeric" min="1" max="10" value="1" class="input-number">
+      </div>
+      <div class="field">
+        <label>Проверка</label>
+        <select name="item-__INDEX__-ai_check">
+          <option value="none" selected>Обычный пункт</option>
+          <option value="journal">OCR журнала уборки</option>
+        </select>
+      </div>
     </div>
     <div class="check-row">
       <label class="check"><input type="checkbox" name="item-__INDEX__-required_photo" value="1"> Нужно фото</label>
-      <label class="check"><input type="checkbox" name="item-__INDEX__-critical" value="1"> Критичный</label>
     </div>
   </li>
 </template>
@@ -166,20 +184,20 @@
     }
     var form = document.getElementById("template-form");
     if (form) {
-      form.addEventListener("submit", function () {
-        var saveButton = form.querySelector('button[type="submit"]');
-        if (saveButton && saveButton.disabled) { return; }
-        try { sessionStorage.setItem("template-scroll", String(window.scrollY)); } catch (error) { /* ignore */ }
-        if (saveButton) { saveButton.disabled = true; }
-      });
-    }
-    if (window.location.search.indexOf("saved=1") !== -1) {
-      try {
-        var savedY = sessionStorage.getItem("template-scroll");
-        if (savedY !== null) {
-          window.scrollTo(0, Number(savedY));
+      var submitting = false;
+      form.addEventListener("submit", function (event) {
+        if (submitting) {
+          event.preventDefault();
+          return;
         }
-      } catch (error) { /* ignore */ }
+        submitting = true;
+        var saveButton = form.querySelector('button[type="submit"]');
+        if (saveButton) {
+          saveButton.textContent = "Сохраняю…";
+          saveButton.setAttribute("aria-busy", "true");
+          window.setTimeout(function () { saveButton.disabled = true; }, 0);
+        }
+      });
     }
   })();
 </script>

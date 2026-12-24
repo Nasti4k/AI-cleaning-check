@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from app.enums import InspectionStatus, TaskStatus
 from app.models import Event, Inspection, InspectionItem, Photo, Point, Task, Template, User
 from app.seed import seed_demo
+from app.services import ai
 
 
 def _csrf(html: str) -> str:
@@ -23,7 +24,13 @@ def _image_bytes(color: str = "#cfd8dc") -> bytes:
     return buffer.getvalue()
 
 
-def test_inspection_checklist_submit_tasks_and_worker_close(client: TestClient, db_session):
+def test_inspection_checklist_submit_tasks_and_worker_close(
+    client: TestClient, db_session, monkeypatch
+):
+    def fake_recognize(db, *, workspace_id, image_bytes, mime="image/jpeg"):
+        raise ai.AiError("Не удалось распознать, заполните вручную.")
+
+    monkeypatch.setattr(ai, "recognize_journal", fake_recognize)
     assert seed_demo(db_session) is True
     owner = db_session.scalar(select(User).where(User.email == "owner@demo.local"))
     worker = db_session.scalar(select(User).where(User.email == "worker@demo.local"))
@@ -57,22 +64,22 @@ def test_inspection_checklist_submit_tasks_and_worker_close(client: TestClient, 
 
     page = client.get(location)
     assert page.status_code == 200
-    assert "Распознать журнал" not in page.text
-    assert "OCR" not in page.text
+    assert "Фото журнала" in page.text
+    assert "Отвечено:" in page.text
+    assert "1 / 12" not in page.text
     db_session.expire_all()
     inspection = db_session.get(Inspection, inspection_id)
     items = list(inspection.items)
-    document_item = next(item for item in items if "График уборки" in item.text)
+    journal_item = next(item for item in items if item.ai_check == "journal")
     kitchen_item = next(item for item in items if "Бытовая техника" in item.text)
-    document_item_id = document_item.id
-    assert all(item.ai_check == "none" for item in items)
+    journal_item_id = journal_item.id
 
     csrf = _csrf(page.text)
     for item in items:
         data = {"csrf_token": csrf, "answer": "yes", "comment": ""}
         files = None
-        if item.id == document_item_id:
-            data = {"csrf_token": csrf, "answer": "no", "comment": "Нет графика на стенде"}
+        if item.id == journal_item_id:
+            data = {"csrf_token": csrf, "answer": "no", "comment": "Журнал не заполнен"}
             files = {"photo": ("before.jpg", _image_bytes(), "image/jpeg")}
         elif item.id == kitchen_item.id:
             data = {
@@ -89,12 +96,12 @@ def test_inspection_checklist_submit_tasks_and_worker_close(client: TestClient, 
         assert saved.status_code == 303
 
     db_session.expire_all()
-    document_item = db_session.get(InspectionItem, document_item_id)
+    journal_item = db_session.get(InspectionItem, journal_item_id)
     assert db_session.scalar(
-        select(Photo).where(Photo.inspection_item_id == document_item_id)
+        select(Photo).where(Photo.inspection_item_id == journal_item_id)
     )
-    assert document_item.answer_bool is False
-    assert document_item.passed is False
+    assert journal_item.answer_bool is False
+    assert journal_item.passed is False
 
     page = client.get(location)
     response = client.post(
@@ -109,7 +116,7 @@ def test_inspection_checklist_submit_tasks_and_worker_close(client: TestClient, 
     inspection = db_session.get(Inspection, inspection_id)
     assert inspection.status == InspectionStatus.SUBMITTED
     assert inspection.score_percent == 76
-    assert inspection.critical_failed is True
+    assert inspection.critical_failed is False
     assert inspection.passed is False
 
     tasks = db_session.scalars(
@@ -118,10 +125,10 @@ def test_inspection_checklist_submit_tasks_and_worker_close(client: TestClient, 
     assert len(tasks) == 2
     assert all(task.status == TaskStatus.OPEN for task in tasks)
     assert all(task.assignee_id == worker.id for task in tasks)
-    document_task = next(task for task in tasks if "График уборки" in task.title)
+    journal_task = next(task for task in tasks if "Журнал уборки" in task.title)
     kitchen_task = next(task for task in tasks if "Бытовая техника" in task.title)
-    assert document_task.before_photo_id is not None
-    assert document_task.due_at is not None
+    assert journal_task.before_photo_id is not None
+    assert journal_task.due_at is not None
     event_counts = dict(
         db_session.execute(select(Event.name, func.count()).group_by(Event.name)).all()
     )

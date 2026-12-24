@@ -37,7 +37,7 @@
     </div>
     <p class="object-card__meta">
       {% if row.latest %}
-      Последняя проверка: {{ row.latest.completed_at | msk }}{% if row.dynamics is not none %}, динамика: <b class="{{ 'ok' if row.dynamics >= 0 else 'no' }}">{{ '%+d' % row.dynamics }}%</b>{% else %}, динамика: —{% endif %}
+      Последняя проверка: {{ row.latest.inspection_date | date_ru }}{% if row.dynamics is not none %}, динамика: <b class="{{ 'ok' if row.dynamics >= 0 else 'no' }}">{{ '%+d' % row.dynamics }}%</b>{% else %}, динамика: —{% endif %}
       {% endif %}
     </p>
     <p class="object-card__meta">

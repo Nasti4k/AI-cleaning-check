@@ -224,7 +224,6 @@ def public_report(token: str, request: Request, db: Annotated[Session, Depends(g
         "inspector": inspector,
         "items": items,
         "photos": photos,
-        "critical_items": [item for item in items if item.critical],
         "tasks": tasks,
         "task_photos": task_photos,
         "assignee_names": assignee_names,

@@ -31,12 +31,12 @@ TEMPLATE_PROMPT = (
     "коммерческого объекта (БЦ, офис, ТЦ) по описанию пользователя. Верни строго JSON:\n"
     '{"title": "название", "description": "одно предложение", "items": ['
     '{"zone": "зона", "text": "проверяемая формулировка", "points": 5, '
-    '"required_photo": false, "critical": false}]}\n'
+    '"required_photo": false}]}\n'
     "Правила:\n"
     "- конкретные проверяемые формулировки на русском; не придумывай другие объекты "
     "(квартиры, магазины), если их нет в описании;\n"
     "- points — целое от 1 до 10, сумма баллов около 100;\n"
-    "- required_photo true не более чем у 3 пунктов, critical true не более чем у 3;\n"
+    "- required_photo true не более чем у 3 пунктов;\n"
     "- если переданы зоны из журнала: зоны уже объединены по всем датам; сделай "
     "ровно по одному пункту на каждую уникальную зону строго из списка (название зоны — "
     "как в списке), НЕ добавляй другие зоны, НЕ повторяй одну зону в разных пунктах "
@@ -46,19 +46,19 @@ TEMPLATE_PROMPT = (
 
 FALLBACK_RAW_ITEMS = (
     ("Входная группа", "Коврики и напольное покрытие чистые, без грязи и песка",
-     5, False, False),
+     5, False),
     ("Входная группа", "Стеклянные двери и ручки без отпечатков и разводов",
-     5, False, False),
+     5, False),
     ("Санузлы", "Унитазы, раковины и смесители чистые, без налёта и запаха",
-     10, False, True),
+     10, False),
     ("Санузлы", "Расходники (мыло, бумага, полотенца) восполнены",
-     5, False, False),
+     5, False),
     ("Кухня", "Столешницы и раковины чистые, без крошек и жира",
-     8, False, True),
+     8, False),
     ("Кабинеты и коридоры", "Полы вымыты, плинтусы и углы без пыли",
-     8, False, False),
+     8, False),
     ("Кабинеты и коридоры", "Мусорные корзины пусты, пакеты заменены",
-     4, False, False),
+     4, False),
 )
 
 
@@ -67,7 +67,6 @@ class TemplateDraftItemOut(BaseModel):
     text: str = Field(min_length=1, max_length=500)
     points: int = Field(ge=1, le=10)
     required_photo: bool = False
-    critical: bool = False
 
     @field_validator("points", mode="before")
     @classmethod
@@ -92,9 +91,8 @@ def _fallback_items() -> list[TemplateDraftItemOut]:
             text=text,
             points=points,
             required_photo=required_photo,
-            critical=critical,
         )
-        for zone, text, points, required_photo, critical in FALLBACK_RAW_ITEMS
+        for zone, text, points, required_photo in FALLBACK_RAW_ITEMS
     ]
 
 

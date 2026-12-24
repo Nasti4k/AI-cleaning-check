@@ -40,6 +40,7 @@ def test_landing_renders_without_db():
     assert 'href="/static/favicon.svg"' in html
     assert 'property="og:image"' in html
     assert 'name="website"' in html  # honeypot
+    assert "Критич" not in html
     if not get_settings().ym_counter_id:
         assert "mc.yandex.ru" not in html
 

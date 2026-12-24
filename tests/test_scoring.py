@@ -3,8 +3,8 @@ from types import SimpleNamespace
 from app.services.scoring import calculate_score, round_half_up_percent, score_dynamics
 
 
-def _item(points: int, passed: bool, critical: bool = False) -> SimpleNamespace:
-    return SimpleNamespace(points=points, passed=passed, critical=critical)
+def _item(points: int, passed: bool, ai_check: str = "none") -> SimpleNamespace:
+    return SimpleNamespace(points=points, passed=passed, ai_check=ai_check)
 
 
 def test_full_score_passes():
@@ -12,7 +12,6 @@ def test_full_score_passes():
     assert result.max_points == 15
     assert result.earned_points == 15
     assert result.score_percent == 100
-    assert result.critical_failed is False
     assert result.passed is True
 
 
@@ -25,11 +24,14 @@ def test_partial_score_and_half_up_rounding():
     assert round_half_up_percent(5, 0) == 0
 
 
-def test_critical_failure_blocks_pass_even_with_high_score():
-    result = calculate_score([_item(90, True), _item(10, False, critical=True)])
+def test_journal_failure_blocks_pass_even_with_high_score():
+    result = calculate_score([_item(90, True), _item(10, False, ai_check="journal")])
     assert result.score_percent == 90
-    assert result.critical_failed is True
     assert result.passed is False
+
+    passed_journal = calculate_score([_item(90, True), _item(10, True, ai_check="journal")])
+    assert passed_journal.score_percent == 100
+    assert passed_journal.passed is True
 
 
 def test_score_boundary_85_and_empty_template():

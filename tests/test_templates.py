@@ -53,7 +53,7 @@ def test_template_create_update_and_publish(client: TestClient, db_session):
     assert template is not None
     assert template.status == TemplateStatus.DRAFT
     assert len(template.items) == 1
-    assert template.items[0].ai_check == "none"
+    assert template.items[0].ai_check == "journal"
     assert (
         db_session.scalar(
             select(func.count()).select_from(Event).where(Event.name == "template_created")
@@ -72,7 +72,6 @@ def test_template_create_update_and_publish(client: TestClient, db_session):
             "item-0-zone": "Полы",
             "item-0-text": "Полы чистые и сухие",
             "item-0-points": "6",
-            "item-0-critical": "1",
             "item-1-id": "",
             "item-1-zone": "Кухня",
             "item-1-text": "Столешницы чистые",
@@ -92,9 +91,11 @@ def test_template_create_update_and_publish(client: TestClient, db_session):
         )
     ).all()
     assert [item.points for item in items] == [6, 4]
-    assert items[0].critical is True
+    assert items[0].critical is False
 
     edit_page = client.get(created_again.headers["location"])
+    assert "Критичный" not in edit_page.text
+    assert 'name="item-0-critical"' not in edit_page.text
     published = client.post(
         f"/app/templates/{template_id}/publish",
         data={"csrf_token": _csrf(edit_page.text)},
@@ -163,15 +164,15 @@ def test_ai_draft_prefills_template_form(client: TestClient, db_session, monkeyp
     page = client.get("/app/templates/new")
     assert page.status_code == 200
     assert "AI-черновик" in page.text
-    assert "OCR журнала" not in page.text
-    assert 'name="item-0-ai_check"' not in page.text
+    assert 'name="item-0-ai_check"' in page.text
+    assert "OCR журнала уборки" in page.text
     draft = TemplateDraftOut(
         title="AI-шаблон уборки БЦ",
         description="Черновик по описанию",
         items=[
             TemplateDraftItemOut(zone="Вход", text="Пункт из AI 1", points=5),
             TemplateDraftItemOut(zone="Вход", text="Пункт из AI 2", points=5),
-            TemplateDraftItemOut(zone="Санузлы", text="Пункт из AI 3", points=10, critical=True),
+            TemplateDraftItemOut(zone="Санузлы", text="Пункт из AI 3", points=10),
             TemplateDraftItemOut(zone="Кухня", text="Пункт из AI 4", points=8),
         ],
     )
@@ -244,7 +245,8 @@ def test_ai_draft_from_journal_photo_without_description(
     assert "AI распознал журнал" in response.text
     assert "Уборка по журналу" in response.text
     assert "Зона «Санузлы» чистая" in response.text
-    assert 'name="item-0-ai_check"' not in response.text
+    assert '<option value="journal">' in response.text
+    assert '<option value="journal" selected>' not in response.text
 
 
 def test_ai_draft_requires_description_or_journal(client: TestClient, db_session):

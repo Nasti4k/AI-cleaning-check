@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -42,8 +42,19 @@ def msk_short(value: datetime | None) -> str:
     return value.astimezone(MSK).strftime("%d.%m, %H:%M")
 
 
+def msk_date(value: date | datetime | None) -> str:
+    if value is None:
+        return "—"
+    if isinstance(value, datetime):
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        value = value.astimezone(MSK).date()
+    return value.strftime("%d.%m.%Y")
+
+
 templates.env.filters["msk"] = msk_datetime
 templates.env.filters["msk_short"] = msk_short
+templates.env.filters["date_ru"] = msk_date
 
 
 def render(

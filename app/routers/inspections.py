@@ -1,6 +1,6 @@
 import secrets
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 from urllib.parse import quote
 
@@ -8,15 +8,18 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.db import get_db
 from app.deps import require_roles
-from app.enums import InspectionStatus, PhotoKind, TaskStatus, TemplateStatus, UserRole
+from app.enums import AiCheck, InspectionStatus, PhotoKind, TaskStatus, TemplateStatus, UserRole
 from app.models import Inspection, InspectionItem, Photo, Point, Task, Template, User
 from app.security import require_csrf
+from app.services import ai
 from app.services.events import track_event
+from app.services.ocr_parsers import evaluate_journal, today_msk
 from app.services.scoring import calculate_score
-from app.services.storage import MAX_UPLOAD_BYTES, StorageError, save_image
+from app.services.storage import MAX_UPLOAD_BYTES, StorageError, get_file, save_image
 from app.templating import render
 
 router = APIRouter(prefix="/app/inspections")
@@ -44,6 +47,65 @@ def _photos_by_item(db: Session, inspection: Inspection) -> dict[uuid.UUID, Phot
         return {}
     photos = db.scalars(select(Photo).where(Photo.inspection_item_id.in_(item_ids))).all()
     return {photo.inspection_item_id: photo for photo in photos}
+
+
+def _recognize_and_apply_journal(
+    db: Session,
+    user: User,
+    item: InspectionItem,
+    inspection_date: date,
+) -> None:
+    """Распознаёт фото журнала и сразу подставляет ответ/комментарий; человек может поправить."""
+    photo = db.scalar(select(Photo).where(Photo.inspection_item_id == item.id))
+    if photo is None:
+        item.ai_data = {"error": "Сначала загрузите фото журнала."}
+        item.ai_confirmed = False
+        db.commit()
+        return
+    try:
+        image_bytes = get_file(photo.storage_key)
+    except StorageError:
+        item.ai_data = {"error": "Фото не найдено — загрузите его заново."}
+        item.ai_confirmed = False
+        db.commit()
+        return
+
+    try:
+        records = ai.recognize_journal(
+            db,
+            workspace_id=user.workspace_id,
+            image_bytes=image_bytes,
+            mime=photo.mime,
+        )
+    except ai.AiError as exc:
+        item.ai_data = {"error": exc.message}
+        item.ai_confirmed = False
+        db.commit()
+        return
+
+    evaluated = evaluate_journal(records, inspection_date, days=7)
+    missing = list(evaluated.get("missing_dates") or [])
+    answer = len(missing) == 0
+    item.ai_data = evaluated
+    item.answer_bool = answer
+    item.passed = answer
+    item.ai_confirmed = True
+    item.comment = (
+        "Пропущены записи: " + ", ".join(missing) if missing else "Пропусков нет"
+    )[:2000]
+    track_event(
+        db,
+        "ocr_applied",
+        workspace_id=user.workspace_id,
+        user_id=user.id,
+        meta={
+            "inspection_id": str(item.inspection_id),
+            "item_id": str(item.id),
+            "missing_count": len(missing),
+            "answer": answer,
+        },
+    )
+    db.commit()
 
 
 def _inspection_context(
@@ -140,6 +202,7 @@ def inspection_new_page(request: Request, user: OpsUser, db: Db):
             "templates": templates,
             "workers": workers,
             "selected_point_id": request.query_params.get("point_id", ""),
+            "today": today_msk().isoformat(),
             "error": request.query_params.get("error"),
         },
     )
@@ -154,6 +217,7 @@ def inspection_create(
     point_id: str = Form(""),
     template_id: str = Form(""),
     assignee_id: str = Form(""),
+    inspection_date: str = Form(""),
 ):
     require_csrf(request, csrf_token)
     try:
@@ -162,6 +226,14 @@ def inspection_create(
         assignee_uuid = uuid.UUID(assignee_id)
     except ValueError:
         message = quote("Выберите объект, шаблон и исполнителя")
+        return RedirectResponse(url=f"/app/inspections/new?error={message}", status_code=303)
+    try:
+        parsed_date = date.fromisoformat(inspection_date) if inspection_date else today_msk()
+    except ValueError:
+        message = quote("Укажите корректную дату проверки")
+        return RedirectResponse(url=f"/app/inspections/new?error={message}", status_code=303)
+    if parsed_date > today_msk():
+        message = quote("Дата проверки не может быть в будущем")
         return RedirectResponse(url=f"/app/inspections/new?error={message}", status_code=303)
 
     point = db.get(Point, point_uuid)
@@ -194,6 +266,7 @@ def inspection_create(
         assignee_id=assignee.id,
         status=InspectionStatus.DRAFT,
         public_token=secrets.token_urlsafe(16),
+        inspection_date=parsed_date,
     )
     db.add(inspection)
     db.flush()
@@ -206,7 +279,8 @@ def inspection_create(
                 text=template_item.text,
                 points=template_item.points,
                 required_photo=template_item.required_photo,
-                critical=template_item.critical,
+                critical=False,
+                ai_check=template_item.ai_check,
                 order_index=index,
             )
         )
@@ -247,6 +321,7 @@ async def inspection_item_update(
     item = _get_item(inspection, item_id)
     back_url = f"/app/inspections/{inspection.id}#item-{item.id}"
 
+    journal_uploaded = False
     if photo is not None and photo.filename:
         data = await photo.read(MAX_UPLOAD_BYTES + 1)
         try:
@@ -273,13 +348,68 @@ async def inspection_item_update(
                 height=saved.height,
             )
         )
+        db.flush()
+        if item.ai_check == AiCheck.JOURNAL:
+            if item.ai_confirmed:
+                item.answer_bool = None
+                item.passed = None
+                item.comment = None
+            item.ai_data = None
+            item.ai_confirmed = False
+            journal_uploaded = True
 
     if answer in ("yes", "no"):
         new_answer = answer == "yes"
+        if item.ai_check == AiCheck.JOURNAL and item.answer_bool != new_answer:
+            item.ai_confirmed = False
         item.answer_bool = new_answer
         item.passed = new_answer
     item.comment = comment.strip()[:2000] or None
-    db.commit()
+    if journal_uploaded:
+        await run_in_threadpool(
+            _recognize_and_apply_journal,
+            db,
+            user,
+            item,
+            inspection.inspection_date,
+        )
+    else:
+        db.commit()
+    return RedirectResponse(url=back_url, status_code=303)
+
+
+@router.post("/{inspection_id}/items/{item_id}/ai")
+async def inspection_item_ai(
+    inspection_id: uuid.UUID,
+    item_id: uuid.UUID,
+    request: Request,
+    user: OpsUser,
+    db: Db,
+    csrf_token: str = Form(""),
+):
+    require_csrf(request, csrf_token)
+    inspection = _get_inspection(db, user, inspection_id)
+    if inspection.status != InspectionStatus.DRAFT:
+        return RedirectResponse(url=f"/app/inspections/{inspection.id}/result", status_code=303)
+    item = _get_item(inspection, item_id)
+    back_url = f"/app/inspections/{inspection.id}#item-{item.id}"
+    if item.ai_check != AiCheck.JOURNAL:
+        return RedirectResponse(url=back_url, status_code=303)
+
+    photo = db.scalar(select(Photo).where(Photo.inspection_item_id == item.id))
+    if photo is None:
+        message = "Сначала загрузите фото журнала."
+        return RedirectResponse(
+            url=f"/app/inspections/{inspection.id}?error={quote(message)}#item-{item.id}",
+            status_code=303,
+        )
+    await run_in_threadpool(
+        _recognize_and_apply_journal,
+        db,
+        user,
+        item,
+        inspection.inspection_date,
+    )
     return RedirectResponse(url=back_url, status_code=303)
 
 
@@ -326,7 +456,7 @@ def inspection_submit(
     inspection.earned_points = score.earned_points
     inspection.max_points = score.max_points
     inspection.score_percent = score.score_percent
-    inspection.critical_failed = score.critical_failed
+    inspection.critical_failed = False
     inspection.passed = score.passed
     inspection.status = InspectionStatus.SUBMITTED
     inspection.completed_at = now

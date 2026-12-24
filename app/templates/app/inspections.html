@@ -31,8 +31,7 @@
       </div>
     </div>
     <p class="object-card__meta">
-      Дата: {{ inspection.completed_at | msk }}
-      {% if inspection.critical_failed %}, есть провал критичного пункта{% endif %}
+      Дата проверки: {{ inspection.inspection_date | date_ru }}
     </p>
     <p class="object-card__meta">
       Проверяющий: {{ inspector_names.get(inspection.inspector_id, '—') }}, баллов: {{ inspection.earned_points }} из {{ inspection.max_points }}

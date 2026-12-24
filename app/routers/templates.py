@@ -12,7 +12,7 @@ from starlette.datastructures import FormData
 
 from app.db import get_db
 from app.deps import require_roles
-from app.enums import TemplateStatus
+from app.enums import AiCheck, TemplateStatus
 from app.models import Inspection, Template, TemplateItem, User
 from app.security import require_csrf
 from app.services import ai
@@ -24,7 +24,8 @@ router = APIRouter(prefix="/app/templates")
 OpsUser = Annotated[User, Depends(require_roles("owner", "inspector"))]
 Db = Annotated[Session, Depends(get_db)]
 
-ITEM_KEY_RE = re.compile(r"^item-(\d+)-(id|zone|text|points|required_photo|critical)$")
+ITEM_KEY_RE = re.compile(r"^item-(\d+)-(id|zone|text|points|required_photo|ai_check)$")
+ALLOWED_AI_CHECKS = {AiCheck.NONE, AiCheck.JOURNAL, AiCheck.EXPIRY}
 
 
 def _get_template(db: Session, user: User, template_id: uuid.UUID) -> Template:
@@ -52,7 +53,7 @@ def _row_from_item(index: int, item: TemplateItem | None = None) -> dict:
             "text": "",
             "points": "1",
             "required_photo": False,
-            "critical": False,
+            "ai_check": AiCheck.NONE,
         }
     return {
         "index": index,
@@ -61,7 +62,7 @@ def _row_from_item(index: int, item: TemplateItem | None = None) -> dict:
         "text": item.text,
         "points": str(item.points),
         "required_photo": bool(item.required_photo),
-        "critical": bool(item.critical),
+        "ai_check": item.ai_check or AiCheck.NONE,
     }
 
 
@@ -78,6 +79,7 @@ def _extract_rows(form: FormData) -> list[dict]:
     rows = []
     for index in sorted(indices):
         raw_points = str(form.get(f"item-{index}-points", "1")).strip() or "1"
+        ai_check = str(form.get(f"item-{index}-ai_check", AiCheck.NONE))
         rows.append(
             {
                 "index": index,
@@ -86,7 +88,7 @@ def _extract_rows(form: FormData) -> list[dict]:
                 "text": str(form.get(f"item-{index}-text", "")).strip()[:1000],
                 "points": raw_points,
                 "required_photo": f"item-{index}-required_photo" in form,
-                "critical": f"item-{index}-critical" in form,
+                "ai_check": ai_check if ai_check in ALLOWED_AI_CHECKS else AiCheck.NONE,
             }
         )
     return rows
@@ -128,8 +130,8 @@ def _apply_rows(db: Session, template: Template, rows: list[dict]) -> None:
         item.text = row["text"]
         item.points = int(row["points"])
         item.required_photo = bool(row["required_photo"])
-        item.critical = bool(row["critical"])
-        item.ai_check = "none"
+        item.critical = False
+        item.ai_check = row["ai_check"]
         item.order_index = order_index
         order_index += 1
         if item.id is not None:
@@ -314,7 +316,7 @@ async def template_ai_draft(
             "text": item.text,
             "points": str(item.points),
             "required_photo": item.required_photo,
-            "critical": item.critical,
+            "ai_check": AiCheck.NONE,
         }
         for index, item in enumerate(draft.items)
     ]

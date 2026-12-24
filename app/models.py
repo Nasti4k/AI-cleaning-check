@@ -1,11 +1,12 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -47,6 +48,10 @@ def _uuid_pk() -> Mapped[uuid.UUID]:
 
 def _created_at() -> Mapped[datetime]:
     return mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+def _today_msk() -> date:
+    return datetime.now(timezone(timedelta(hours=3))).date()
 
 
 class Workspace(Base):
@@ -211,6 +216,12 @@ class Inspection(Base):
     passed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     public_token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    inspection_date: Mapped[date] = mapped_column(
+        Date,
+        nullable=False,
+        default=_today_msk,
+        server_default=sql_text("CURRENT_DATE"),
+    )
     started_at: Mapped[datetime] = _created_at()
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

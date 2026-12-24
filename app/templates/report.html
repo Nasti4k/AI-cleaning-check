@@ -41,7 +41,7 @@
       {% endif %}
       <div>
         <dt>Дата проверки</dt>
-        <dd>{{ inspection.completed_at | msk }}</dd>
+        <dd>{{ inspection.inspection_date | date_ru }}</dd>
       </div>
       <div>
         <dt>Проверяющий</dt>
@@ -56,44 +56,25 @@
       <div>
         <p class="result-status">{{ 'Проверка пройдена' if inspection.passed else 'Проверка не пройдена' }}</p>
         <p class="report-summary__line">Баллов: {{ inspection.earned_points }} из {{ inspection.max_points }}</p>
-        {% if inspection.critical_failed %}<p class="report-summary__line report-summary__line--danger">Есть провал критичного пункта</p>{% endif %}
       </div>
     </div>
   </section>
-
-  {% if critical_items %}
-  <section class="report-section">
-    <h2>Критичные пункты</h2>
-    <ul class="report-list report-list--critical">
-      {% for item in critical_items %}
-      <li class="report-row report-row--critical">
-        <div class="report-row__meta">
-          <span class="report-row__zone">{{ item.zone or 'Пункт' }}</span>
-          <span class="report-row__verdict {{ 'ok' if item.passed else 'no' }}">{{ 'Да' if item.passed else 'Нет' }}</span>
-          <span class="report-row__points">{{ item.points }} б.</span>
-        </div>
-        <p class="report-row__text">{{ item.text }}</p>
-        {% if item.comment %}<p class="report-row__comment">{{ item.comment }}</p>{% endif %}
-      </li>
-      {% endfor %}
-    </ul>
-  </section>
-  {% endif %}
 
   <section class="report-section">
     <h2>Все пункты проверки</h2>
     <ul class="report-list">
       {% for item in items %}
       {% set photo = photos.get(item.id) %}
-      <li class="report-row{% if item.critical %} report-row--critical{% endif %}">
+      <li class="report-row">
         <div class="report-row__line">
           <span class="report-row__index">{{ loop.index }}</span>
           <div class="report-row__body">
             <div class="report-row__meta">
               <span class="report-row__zone">{{ item.zone or 'Пункт' }}</span>
-              {% if item.critical %}<span class="report-row__flag">Критичный</span>{% endif %}
-              <span class="report-row__verdict {{ 'ok' if item.passed else 'no' }}">{{ 'Да' if item.passed else 'Нет' }}</span>
-              <span class="report-row__points">{{ item.points }} б.</span>
+              <div class="report-row__score">
+                <span class="report-row__points">{{ item.points }} б.</span>
+                <span class="report-row__verdict {{ 'ok' if item.passed else 'no' }}">{{ 'Да' if item.passed else 'Нет' }}</span>
+              </div>
             </div>
             <p class="report-row__text">{{ item.text }}</p>
             {% if item.comment %}<p class="report-row__comment">{{ item.comment }}</p>{% endif %}

@@ -28,12 +28,14 @@ def test_public_report_shows_inspection_photos_and_tasks(client: TestClient, db_
     assert "БЦ «Север»" in html
     assert "76%" in html
     assert "Проверка не пройдена" in html
-    assert "Критичные пункты" in html
     assert "Все пункты проверки" in html
     assert 'class="report-sheet"' in html
-    assert "report-row--critical" in html
+    assert 'class="report-row__score"' in html
+    assert "Критич" not in html
+    assert "report-row--critical" not in html
     assert "report-photo" in html
-    assert "График уборки и инструкции доступны сотрудникам" in html
+    assert "Журнал уборки ведётся ежедневно, пропусков нет" in html
+    assert "Не заполнен журнал за два дня" in html
     assert "На полке микроволновки жирные пятна" in html
     assert "Задачи по нарушениям" in html
     assert "Мария" in html
