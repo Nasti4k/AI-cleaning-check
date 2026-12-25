@@ -25,6 +25,19 @@ docker compose up -d --build
 - `owner@demo.local` — владелец
 - `worker@demo.local` — исполнитель (Мария)
 
+## Воронка событий
+
+События продуктовой воронки пишутся в таблицу `events`: `user_registered` → `template_created` → `inspection_completed` → `task_created` (плюс служебные `member_added`, `task_closed`, `ocr_applied`, `report_viewed`). Конверсии по workspace считаются запросом:
+
+```sql
+SELECT
+  count(DISTINCT workspace_id) FILTER (WHERE name = 'user_registered') AS registered,
+  count(DISTINCT workspace_id) FILTER (WHERE name = 'template_created') AS template_created,
+  count(DISTINCT workspace_id) FILTER (WHERE name = 'inspection_completed') AS inspection_completed,
+  count(DISTINCT workspace_id) FILTER (WHERE name = 'task_created') AS task_created
+FROM events;
+```
+
 ## Публичный адрес
 
 https://bba48627tj6ujldog82l.containers.yandexcloud.net/
